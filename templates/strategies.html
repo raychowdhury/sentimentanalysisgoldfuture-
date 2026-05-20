@@ -2722,18 +2722,24 @@ function renderDrawdownChart(dd) {
   el.innerHTML = "";
   _ddChart = LightweightCharts.createChart(el, {
     width: el.clientWidth, height: 120,
-    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
-    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
+    layout: { background: { color: "#131722" }, textColor: "#d1d4dc",
+              fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
     rightPriceScale: {
-      borderColor: "#1e293b",
+      borderColor: "#2a2e39",
       scaleMargins: { top: 0.08, bottom: 0.08 },
     },
-    timeScale: { borderColor: "#1e293b", timeVisible: false },
-    crosshair: { mode: 1 },
+    timeScale: { borderColor: "#2a2e39", timeVisible: false },
+    crosshair: {
+      mode: 1,
+      vertLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+      horzLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+    },
   });
   const s = _ddChart.addAreaSeries({
-    lineColor: "#f87171", topColor: "rgba(248,113,113,.22)",
-    bottomColor: "rgba(248,113,113,.65)", lineWidth: 2,
+    lineColor: "#ef5350", topColor: "rgba(239,83,80,.22)",
+    bottomColor: "rgba(239,83,80,.65)", lineWidth: 2,
+    priceLineVisible: false, lastValueVisible: false,
   });
   s.setData(_dedupeByTime(dd));
   _ddChart.timeScale().fitContent();
@@ -2744,14 +2750,19 @@ function renderRollingSharpe(rs) {
   el.innerHTML = "";
   _rsChart = LightweightCharts.createChart(el, {
     width: el.clientWidth, height: 120,
-    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
-    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
+    layout: { background: { color: "#131722" }, textColor: "#d1d4dc",
+              fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
     rightPriceScale: {
-      borderColor: "#1e293b",
+      borderColor: "#2a2e39",
       scaleMargins: { top: 0.1, bottom: 0.1 },
     },
-    timeScale: { borderColor: "#1e293b", timeVisible: false },
-    crosshair: { mode: 1 },
+    timeScale: { borderColor: "#2a2e39", timeVisible: false },
+    crosshair: {
+      mode: 1,
+      vertLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+      horzLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+    },
   });
   // Dedupe first (spread series ship multiple rows per date), then skip leading
   // zero-warmup bars so chart starts where the rolling window has real data.
@@ -2759,7 +2770,10 @@ function renderRollingSharpe(rs) {
   let firstNonZero = clean.findIndex(p => Math.abs(p.value) > 1e-9);
   if (firstNonZero < 0) firstNonZero = 0;
   const live = clean.slice(firstNonZero);
-  const s = _rsChart.addLineSeries({ color: "#60a5fa", lineWidth: 2 });
+  const s = _rsChart.addLineSeries({
+    color: "#2962ff", lineWidth: 2,
+    priceLineVisible: false, lastValueVisible: false,
+  });
   s.setData(live);
   // zero reference line — brighter than before so visible against panel bg
   const zero = _rsChart.addLineSeries({
@@ -2832,22 +2846,37 @@ function drawPriceChart(candles, intraday, trades) {
   el.innerHTML = "";
   _priceChart = LightweightCharts.createChart(el, {
     width: el.clientWidth, height: 340,
-    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
-    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
-    rightPriceScale: { borderColor: "#1e293b" },
+    layout: { background: { color: "#131722" }, textColor: "#d1d4dc",
+              fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    rightPriceScale: { borderColor: "#2a2e39" },
     timeScale: {
-      borderColor: "#1e293b", timeVisible: intraday, secondsVisible: false,
+      borderColor: "#2a2e39",
+      timeVisible: intraday, secondsVisible: false,
+      rightOffset: 6, barSpacing: 8,
       tickMarkFormatter: (t) => formatNyTime(t, intraday, "tick"),
     },
-    crosshair: { mode: 1 },
+    crosshair: {
+      mode: 1,
+      vertLine: { color: "#363a45", style: 0, width: 1, labelBackgroundColor: "#2962ff" },
+      horzLine: { color: "#363a45", style: 0, width: 1, labelBackgroundColor: "#2962ff" },
+    },
+    watermark: {
+      visible: true, color: "rgba(120,123,134,.18)",
+      text: ((_currentDetail?.instrument || "ES") + " · " + (_currentTf || "1D")).toUpperCase(),
+      fontSize: 56, horzAlign: "center", vertAlign: "center",
+      fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif",
+    },
     localization: {
       timeFormatter: (t) => formatNyTime(t, intraday, "crosshair"),
     },
   });
   const cs = _priceChart.addCandlestickSeries({
-    upColor: "#34d399", downColor: "#f87171",
-    wickUpColor: "#34d399", wickDownColor: "#f87171",
+    upColor: "#26a69a", downColor: "#ef5350",
+    wickUpColor: "#26a69a", wickDownColor: "#ef5350",
+    borderUpColor: "#26a69a", borderDownColor: "#ef5350",
     borderVisible: false,
+    priceLineVisible: false, lastValueVisible: false,
   });
   cs.setData(candles);
   _priceChartCandleSeries = cs;
@@ -3418,21 +3447,28 @@ function renderEquityChart(equity, benchmark) {
   el.innerHTML = "";
   _eqChart = LightweightCharts.createChart(el, {
     width: el.clientWidth, height: 140,
-    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
-    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
-    rightPriceScale: { borderColor: "#1e293b" },
-    timeScale: { borderColor: "#1e293b", timeVisible: false },
-    crosshair: { mode: 1 },
+    layout: { background: { color: "#131722" }, textColor: "#d1d4dc",
+              fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    rightPriceScale: { borderColor: "#2a2e39" },
+    timeScale: { borderColor: "#2a2e39", timeVisible: false },
+    crosshair: {
+      mode: 1,
+      vertLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+      horzLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+    },
   });
   if (benchmark && benchmark.length) {
     const bh = _eqChart.addLineSeries({
-      color: "#64748b", lineWidth: 1, lineStyle: 2,  // dashed muted line
+      color: "#787b86", lineWidth: 1, lineStyle: 2,
+      priceLineVisible: false, lastValueVisible: false,
     });
     bh.setData(_dedupeByTime(benchmark));
   }
   const ls = _eqChart.addAreaSeries({
-    lineColor: "#fbbf24", topColor: "rgba(251,191,36,.3)",
-    bottomColor: "rgba(251,191,36,.02)", lineWidth: 2,
+    lineColor: "#2962ff", topColor: "rgba(41,98,255,.30)",
+    bottomColor: "rgba(41,98,255,.02)", lineWidth: 2,
+    priceLineVisible: false, lastValueVisible: false,
   });
   ls.setData(_dedupeByTime(equity));
   _eqChart.timeScale().fitContent();
@@ -3641,29 +3677,31 @@ function _applyTradeDecorations(trade) {
     syntheticRisk = true;
   }
 
+  // TV-style price lines: entry/exit minimal (no axis label — duplicates inspector
+  // card); SL/TP keep right-axis chip for at-a-glance levels.
   _tradePriceLines.push(series.createPriceLine({
-    price: entry, color: "#60a5fa", lineWidth: 1, lineStyle: 0,
-    axisLabelVisible: true,
-    title: `ENTRY ${entry.toFixed(2)}`,
+    price: entry, color: "#2962ff", lineWidth: 1, lineStyle: 2,
+    axisLabelVisible: false,
+    title: "",
   }));
   if (stop != null) {
     _tradePriceLines.push(series.createPriceLine({
-      price: stop, color: "#f87171", lineWidth: 1, lineStyle: 2,
+      price: stop, color: "#ef5350", lineWidth: 1, lineStyle: 2,
       axisLabelVisible: true,
-      title: (syntheticRisk ? "SL~ " : "SL ") + stop.toFixed(2),
+      title: syntheticRisk ? "SL~" : "SL",
     }));
   }
   if (target != null) {
     _tradePriceLines.push(series.createPriceLine({
-      price: target, color: "#34d399", lineWidth: 1, lineStyle: 2,
+      price: target, color: "#26a69a", lineWidth: 1, lineStyle: 2,
       axisLabelVisible: true,
-      title: (syntheticRisk ? "TP~ " : "TP ") + target.toFixed(2),
+      title: syntheticRisk ? "TP~" : "TP",
     }));
   }
   _tradePriceLines.push(series.createPriceLine({
-    price: exit, color: "#fbbf24", lineWidth: 1, lineStyle: 0,
-    axisLabelVisible: true,
-    title: `EXIT ${exit.toFixed(2)}`,
+    price: exit, color: "#f59e0b", lineWidth: 1, lineStyle: 2,
+    axisLabelVisible: false,
+    title: "",
   }));
 
   // Update selected-trade banner (inspector card)

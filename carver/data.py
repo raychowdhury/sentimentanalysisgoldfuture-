@@ -38,6 +38,65 @@ _DATA_PATHS: dict[str, str] = {
     "ESM6": os.path.join(_RAW, "ESM6_1d.parquet"),
 }
 
+# Display metadata for the instrument dropdown.
+_INSTRUMENT_LABELS: dict[str, dict] = {
+    "ES":   {"label": "ES · S&P 500 continuous",       "group": "futures", "group_label": "Futures"},
+    "ES_F": {"label": "ES_F · S&P 500 front (raw)",    "group": "futures", "group_label": "Futures"},
+    "ESM6": {"label": "ESM6 · ES Jun-2026 contract",   "group": "futures", "group_label": "Futures"},
+    "SPY":  {"label": "SPY · S&P 500 ETF",             "group": "etf",     "group_label": "ETFs"},
+    "on":   {"label": "on · overnight composite",      "group": "factor",  "group_label": "Factors"},
+    "txn":  {"label": "txn · intraday composite",      "group": "factor",  "group_label": "Factors"},
+}
+
+
+def _resolve_key(instrument: str | None) -> str | None:
+    """Normalize an instrument id to a known data key. Returns None if unknown."""
+    if not instrument:
+        return None
+    s = str(instrument)
+    if s in _DATA_PATHS:
+        return s
+    u = s.upper()
+    if u in _DATA_PATHS:
+        return u
+    return None
+
+
+def list_instruments(lookback_days: int = 3650) -> list[dict]:
+    """Enumerate cached instruments with metadata for the UI dropdown."""
+    out: list[dict] = []
+    seen_paths: set[str] = set()
+    for key, path in _DATA_PATHS.items():
+        if not os.path.exists(path) or path in seen_paths:
+            continue
+        # ES and ES_F share a parquet — show ES only.
+        if key == "ES_F":
+            continue
+        seen_paths.add(path)
+        try:
+            df = _read_parquet(path, lookback_days)
+        except Exception:
+            continue
+        n = len(df)
+        if n == 0:
+            continue
+        meta = _INSTRUMENT_LABELS.get(key,
+            {"label": key, "group": "other", "group_label": "Other"})
+        out.append({
+            "id":          key,
+            "label":       meta["label"],
+            "group":       meta["group"],
+            "group_label": meta["group_label"],
+            "bars":        n,
+            "start":       df.index.min().strftime("%Y-%m-%d"),
+            "end":         df.index.max().strftime("%Y-%m-%d"),
+            "in_universe": key in UNIVERSE,
+        })
+    out.sort(key=lambda x: (
+        0 if x["group"] == "futures" else 1 if x["group"] == "etf" else 2,
+        x["id"]))
+    return out
+
 
 @dataclass
 class BarSet:

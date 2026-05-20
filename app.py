@@ -2038,6 +2038,16 @@ def api_strategies_list():
     })
 
 
+@app.route("/api/strategies/instruments")
+def api_strategies_instruments():
+    from carver import data as carver_data
+    lookback = request.args.get("lookback_days", type=int) or 3650
+    return jsonify({
+        "instruments": carver_data.list_instruments(lookback_days=lookback),
+        "universe":    list(carver_data.UNIVERSE),
+    })
+
+
 @app.route("/api/strategies/backtest", methods=["POST"])
 def api_strategies_backtest():
     payload = request.get_json(silent=True) or {}
