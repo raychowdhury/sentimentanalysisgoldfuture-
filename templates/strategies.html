@@ -1086,8 +1086,8 @@
     .legend .lg-pos    { color:var(--info); }
     #priceChart  { height:340px; }
     #equityChart { height:140px; }
-    #ddChart     { height:90px; }
-    #rsChart     { height:90px; }
+    #ddChart     { height:120px; }
+    #rsChart     { height:120px; }
 
     /* monthly heatmap */
     .month-grid {
@@ -2706,16 +2706,19 @@ function renderDrawdownChart(dd) {
   const el = document.getElementById("ddChart");
   el.innerHTML = "";
   _ddChart = LightweightCharts.createChart(el, {
-    width: el.clientWidth, height: 90,
+    width: el.clientWidth, height: 120,
     layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
     grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
-    rightPriceScale: { borderColor: "#1e293b" },
+    rightPriceScale: {
+      borderColor: "#1e293b",
+      scaleMargins: { top: 0.08, bottom: 0.08 },
+    },
     timeScale: { borderColor: "#1e293b", timeVisible: false },
     crosshair: { mode: 1 },
   });
   const s = _ddChart.addAreaSeries({
-    lineColor: "#f87171", topColor: "rgba(248,113,113,.05)",
-    bottomColor: "rgba(248,113,113,.45)", lineWidth: 1,
+    lineColor: "#f87171", topColor: "rgba(248,113,113,.22)",
+    bottomColor: "rgba(248,113,113,.65)", lineWidth: 2,
   });
   s.setData(dd);
   _ddChart.timeScale().fitContent();
@@ -2725,19 +2728,29 @@ function renderRollingSharpe(rs) {
   const el = document.getElementById("rsChart");
   el.innerHTML = "";
   _rsChart = LightweightCharts.createChart(el, {
-    width: el.clientWidth, height: 90,
+    width: el.clientWidth, height: 120,
     layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
     grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
-    rightPriceScale: { borderColor: "#1e293b" },
+    rightPriceScale: {
+      borderColor: "#1e293b",
+      scaleMargins: { top: 0.1, bottom: 0.1 },
+    },
     timeScale: { borderColor: "#1e293b", timeVisible: false },
     crosshair: { mode: 1 },
   });
+  // Skip leading zero-warmup bars so the chart starts where the rolling window
+  // actually has data. Backend ships 0 for bars before the window fills.
+  let firstNonZero = rs.findIndex(p => Math.abs(p.value) > 1e-9);
+  if (firstNonZero < 0) firstNonZero = 0;
+  const live = rs.slice(firstNonZero);
   const s = _rsChart.addLineSeries({ color: "#60a5fa", lineWidth: 2 });
-  s.setData(rs);
-  // zero line
-  const zero = _rsChart.addLineSeries({ color: "#475569", lineWidth: 1,
-                                        lineStyle: 2 });
-  zero.setData(rs.map(p => ({ time: p.time, value: 0 })));
+  s.setData(live);
+  // zero reference line — brighter than before so visible against panel bg
+  const zero = _rsChart.addLineSeries({
+    color: "#64748b", lineWidth: 1, lineStyle: 2,
+    lastValueVisible: false, priceLineVisible: false,
+  });
+  zero.setData(live.map(p => ({ time: p.time, value: 0 })));
   _rsChart.timeScale().fitContent();
 }
 
