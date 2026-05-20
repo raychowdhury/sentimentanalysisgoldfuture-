@@ -33,6 +33,8 @@ _NATIVE: dict[str, set[str]] = {
     "ES":   {"1d", "1h", "5m", "15m", "1m"},
     "SPY":  {"1d", "1h", "5m", "15m", "1m"},
     "ESM6": {"1d", "1h", "5m", "15m", "1m"},
+    "on":   {"1d", "1h", "5m", "15m"},
+    "txn":  {"1d", "1h", "5m", "15m"},
 }
 
 # Special-cased paths — instrument+tf pairs that don't follow the standard
@@ -54,18 +56,29 @@ _PD_RULE: dict[str, str] = {
     "1d":  "1D",
 }
 
-# Lookback caps to keep payload manageable for fine timeframes.
-# Aligned to actual data availability so chart covers as much of backtest
-# window as possible without bloating the response.
+# Default lookback when the client omits lookback_days.
 _DEFAULT_LOOKBACK: dict[str, int] = {
-    "1m":  2,       # ESM6_1m_live = single session
-    "5m":  120,     # ~13.7k bars from native 5m
-    "10m": 120,     # resampled from 5m
-    "15m": 180,     # ~4.6k bars from native 15m
-    "30m": 365,     # resampled from 15m
-    "1h":  730,     # ~3.4k bars from native 1h
-    "4h":  1095,    # resampled from 1h
+    "1m":  2,
+    "5m":  45,
+    "10m": 60,
+    "15m": 90,
+    "30m": 120,
+    "1h":  180,
+    "4h":  365,
     "1d":  1825,
+}
+
+# Hard cap applied even when the UI sends a large backtest lookback (e.g. 365d).
+# Keeps intraday chart payloads fast; use 1D for full backtest history.
+_CHART_LOOKBACK_CAP: dict[str, int] = _DEFAULT_LOOKBACK.copy()
+
+# Absolute bar ceiling — tail slice if resampling/synthesis still overshoots.
+_MAX_BARS = 4000
+# Per-TF override for high-density intraday frames. Halves payload + render
+# cost on TF switch without losing the typical inspection window.
+_MAX_BARS_TF: dict[str, int] = {
+    "15m": 2000,
+    "30m": 2000,
 }
 
 # Strategy for deriving non-native timeframes (lowest-cost native source).
@@ -77,8 +90,8 @@ _DERIVE_FROM: dict[str, str] = {
 
 
 def _instrument_key(inst: str) -> str:
-    u = inst.upper()
-    return "ES" if u in {"ES", "ES_F"} else u
+    from carver import data as carver_data
+    return carver_data._resolve_key(inst) or inst.upper()
 
 
 def _raw_path(inst_key: str, tf: str) -> str:
@@ -86,6 +99,63 @@ def _raw_path(inst_key: str, tf: str) -> str:
         return _SPECIAL_PATHS[(inst_key, tf)]
     suffix = "ES_F" if inst_key == "ES" else inst_key
     return os.path.join(_RAW, f"{suffix}_{tf}.parquet")
+
+
+def _hourly_to_intraday(hourly: pd.DataFrame, tf: str) -> pd.DataFrame:
+    """Expand 1h OHLC onto a finer grid (flat forward-fill) for chart continuity."""
+    rule = _PD_RULE.get(tf)
+    if rule is None or hourly is None or hourly.empty:
+        return hourly
+    idx = hourly.index
+    if getattr(idx, "tz", None) is None:
+        idx = idx.tz_localize("UTC")
+    start, end = idx.min(), idx.max()
+    grid = pd.date_range(start, end, freq=rule, tz=idx.tz)
+    out = hourly.reindex(grid, method="ffill")
+    return out.dropna(how="any")
+
+
+def _extend_intraday_from_hourly(df: pd.DataFrame, inst_key: str, tf: str,
+                                 cutoff: pd.Timestamp,
+                                 warnings: list[str]) -> pd.DataFrame:
+    """
+    Native 5m/15m files may be shorter than 1h/1d history. Prepend synthetic
+    bars from 1h so intraday charts cover the backtest lookback window.
+    """
+    if tf not in {"5m", "10m", "15m", "30m"} or df is None or df.empty:
+        return df
+    if df.index.min() <= cutoff + pd.Timedelta(days=1):
+        return df
+
+    hourly = _read_native(inst_key, "1h")
+    if hourly is None or hourly.empty:
+        warnings.append(
+            f"{tf} history starts {df.index.min():%Y-%m-%d} — no older intraday data")
+        return df
+
+    gap_end = df.index.min()
+    older = hourly.loc[(hourly.index >= cutoff) & (hourly.index < gap_end)]
+    if older.empty:
+        return df
+
+    if tf in {"5m", "15m"}:
+        synth = _hourly_to_intraday(older, tf)
+    elif tf == "10m":
+        synth = _hourly_to_intraday(older, "5m")
+        synth = _resample(synth, _PD_RULE["10m"]) if not synth.empty else synth
+    else:  # 30m
+        synth = _hourly_to_intraday(older, "15m")
+        synth = _resample(synth, _PD_RULE["30m"]) if not synth.empty else synth
+
+    if synth is None or synth.empty:
+        return df
+
+    combined = pd.concat([synth, df]).sort_index()
+    combined = combined[~combined.index.duplicated(keep="last")]
+    warnings.append(
+        f"{tf} native from {df.index.min():%Y-%m-%d}; "
+        f"older bars synthesized from 1h through {gap_end:%Y-%m-%d}")
+    return combined
 
 
 def _read_native(inst_key: str, tf: str) -> pd.DataFrame | None:
@@ -119,21 +189,39 @@ def _to_bars(df: pd.DataFrame, intraday: bool) -> list[dict]:
     Intraday: time = UNIX seconds (UTC). Chart formats display in NY tz.
     Daily:    time = 'YYYY-MM-DD' string (BusinessDay).
     """
-    out: list[dict] = []
-    for ts, row in df.iterrows():
-        if intraday:
-            t = int(pd.Timestamp(ts).tz_convert("UTC").timestamp())
-        else:
-            t = pd.Timestamp(ts).strftime("%Y-%m-%d")
-        out.append({
-            "time":   t,
-            "open":   float(row["open"]),
-            "high":   float(row["high"]),
-            "low":    float(row["low"]),
-            "close":  float(row["close"]),
-            "volume": float(row.get("volume", 0)),
-        })
-    return out
+    if df is None or df.empty:
+        return []
+
+    idx = df.index
+    if intraday:
+        ts = idx
+        if getattr(ts, "tz", None) is None:
+            ts = ts.tz_localize("UTC")
+        utc = ts.tz_convert("UTC")
+        times = [int(t.timestamp()) for t in utc]
+    else:
+        times = pd.DatetimeIndex(idx).strftime("%Y-%m-%d").tolist()
+
+    opens = df["open"].astype(float).tolist()
+    highs = df["high"].astype(float).tolist()
+    lows = df["low"].astype(float).tolist()
+    closes = df["close"].astype(float).tolist()
+    if "volume" in df.columns:
+        volumes = df["volume"].fillna(0).astype(float).tolist()
+    else:
+        volumes = [0.0] * len(df)
+
+    return [
+        {
+            "time": t,
+            "open": o,
+            "high": h,
+            "low": lo,
+            "close": c,
+            "volume": v,
+        }
+        for t, o, h, lo, c, v in zip(times, opens, highs, lows, closes, volumes)
+    ]
 
 
 def load_candles(instrument: str,
@@ -147,8 +235,14 @@ def load_candles(instrument: str,
                 "warnings": [f"unknown timeframe '{tf}'"]}
 
     inst_key = _instrument_key(instrument)
-    lookback = lookback_days or _DEFAULT_LOOKBACK[tf]
+    requested = lookback_days or _DEFAULT_LOOKBACK[tf]
+    cap = _CHART_LOOKBACK_CAP.get(tf, requested)
+    lookback = min(requested, cap)
     warnings: list[str] = []
+    if lookback < requested:
+        warnings.append(
+            f"chart lookback capped at {lookback}d for {tf} "
+            f"(requested {requested}d — use 1D for full backtest window)")
 
     # Choose source
     native_for_inst = _NATIVE.get(inst_key, set())
@@ -162,6 +256,9 @@ def load_candles(instrument: str,
             return {"instrument": instrument, "timeframe": tf, "tz": _NY,
                     "source": "unavailable", "bars": [],
                     "warnings": [f"need {base_tf} data to derive {tf}"]}
+        cutoff_pre = base.index.max() - timedelta(days=lookback)
+        base = _extend_intraday_from_hourly(base, inst_key, base_tf,
+                                            cutoff_pre, warnings)
         df = _resample(base, _PD_RULE[tf])
         source = f"resampled:from-{base_tf}"
         warnings.append(f"{tf} resampled from {base_tf} bars")
@@ -177,7 +274,12 @@ def load_candles(instrument: str,
                 "warnings": warnings + ["no bars after load"]}
 
     cutoff = df.index.max() - timedelta(days=lookback)
-    df = df.loc[df.index >= cutoff]
+    df = _extend_intraday_from_hourly(df, inst_key, tf, cutoff, warnings)
+    df = df.loc[df.index >= cutoff].copy()
+    max_bars = _MAX_BARS_TF.get(tf, _MAX_BARS)
+    if len(df) > max_bars:
+        df = df.iloc[-max_bars:].copy()
+        warnings.append(f"showing last {max_bars} bars for chart performance")
 
     intraday = tf != "1d"
     bars = _to_bars(df, intraday=intraday)
@@ -193,9 +295,11 @@ def load_candles(instrument: str,
         "warnings":     warnings,
         "start":        bars[0]["time"]  if bars else None,
         "end":          bars[-1]["time"] if bars else None,
-        "n_bars":       len(bars),
-        "gaps":         gaps,
-        "gap_summary":  gap_summary,
+        "n_bars":           len(bars),
+        "lookback_days":    lookback,
+        "lookback_requested": requested,
+        "gaps":             gaps,
+        "gap_summary":      gap_summary,
     }
 
 
