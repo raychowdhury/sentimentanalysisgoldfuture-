@@ -201,6 +201,10 @@
     }
     .layer-wrap > summary .badge-count.ok   { background:rgba(52,211,153,.18); color:var(--ok); }
     .layer-wrap > summary .badge-count.bad  { background:rgba(248,113,113,.18); color:var(--bad); }
+    /* Card-header variant of .badge-count (e.g. L2 status badge) */
+    .card h2 .badge-count       { background:rgba(251,191,36,.18); color:var(--accent); }
+    .card h2 .badge-count.ok    { background:rgba(52,211,153,.18); color:var(--ok); }
+    .card h2 .badge-count.bad   { background:rgba(248,113,113,.18); color:var(--bad); }
 
     /* L2/L3 polish */
     .l23-section { margin-top:1rem; padding-top:.85rem; border-top:1px dashed var(--border); }
@@ -423,7 +427,9 @@
 
   {# ── Level 2 / Level 3 — order book + iceberg events (always visible) ─#}
   <div class="card" id="l23-card" style="border-left:4px solid #fbbf24;">
-    <h2>Level 2 / 3 — top of book &amp; iceberg events</h2>
+    <h2>Level 2 / 3 — top of book &amp; iceberg events
+      <span id="l2-status" class="badge-count" style="margin-left:.6rem;">…</span>
+    </h2>
 
     <!-- DOM ladder + spread/imbalance side panel -->
     <div class="l23-section">
@@ -491,7 +497,7 @@
     <!-- Derived L2/L3 metrics row -->
     <div class="l23-section">
       <div class="l23-h">Derived metrics</div>
-      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:.6rem;">
+      <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap:.6rem;">
         <div class="l23-tile">
           <div class="kv-label">Microprice</div>
           <div id="l2-micro" class="l23-mono" style="font-size:1.1rem; font-weight:600; margin-top:.2rem;">—</div>
@@ -501,6 +507,11 @@
           <div class="kv-label">Spread regime</div>
           <div id="l2-spread-regime" style="font-size:1rem; font-weight:600; margin-top:.2rem;">—</div>
           <div id="l2-spread-regime-sub" style="color:var(--muted); font-size:.7rem; margin-top:.15rem;">—</div>
+        </div>
+        <div class="l23-tile">
+          <div class="kv-label">RVOL 1m (vs 20)</div>
+          <div id="l2-rvol" class="l23-mono" style="font-size:1.1rem; font-weight:600; margin-top:.2rem;">—</div>
+          <div id="l2-rvol-sub" style="color:var(--muted); font-size:.7rem; margin-top:.15rem;">—</div>
         </div>
         <div class="l23-tile">
           <div class="kv-label">Iceberg pressure (30m)</div>
@@ -2871,6 +2882,23 @@ async function refreshNext1m() {
 refreshNext1m();
 setInterval(refreshNext1m, 3000);
 
+// CME ES session check — Fri 21:00Z to Sun 22:00Z closed; weekday daily
+// maintenance break 21:00–22:00Z. Returns { closed, reopenLabel }.
+function cmeEsSessionStatus(d) {
+  d = d || new Date();
+  const dow = d.getUTCDay(); // 0=Sun
+  const minOfDay = d.getUTCHours() * 60 + d.getUTCMinutes();
+  // Weekend window: Fri 21:00Z → Sun 22:00Z
+  if (dow === 6) return { closed: true,  reopenLabel: 'Sun 22:00Z' };
+  if (dow === 5 && minOfDay >= 21 * 60) return { closed: true, reopenLabel: 'Sun 22:00Z' };
+  if (dow === 0 && minOfDay <  22 * 60) return { closed: true, reopenLabel: 'Sun 22:00Z' };
+  // Weekday daily break 21:00–22:00Z
+  if (minOfDay >= 21 * 60 && minOfDay < 22 * 60) {
+    return { closed: true, reopenLabel: 'today 22:00Z' };
+  }
+  return { closed: false, reopenLabel: null };
+}
+
 // ── Level 2 / Level 3 — top of book + iceberg events ─────────────────────
 async function refreshL23() {
   const symLocal = (document.getElementById('sym')?.value || 'ESM6').trim();
@@ -2882,7 +2910,49 @@ async function refreshL23() {
     ]);
     if (r1.ok) q = (await r1.json()).quote;
     if (r2.ok) ev = (await r2.json()).events;
-  } catch (e) { return; }
+  } catch (e) {
+    const sb = document.getElementById('l2-status');
+    if (sb) { sb.textContent = 'FEED ERROR'; sb.className = 'badge-count bad'; }
+    return;
+  }
+
+  // Feed status badge — humanize quote age so frozen ≠ silently stale
+  (function () {
+    const sb = document.getElementById('l2-status');
+    if (!sb) return;
+    const tsMs = (q && q.ts) ? new Date(q.ts).getTime() : null;
+    if (!tsMs) {
+      const sess = cmeEsSessionStatus();
+      if (sess.closed) {
+        sb.textContent = `MARKET CLOSED — reopens ${sess.reopenLabel}`;
+        sb.className = 'badge-count';
+      } else {
+        sb.textContent = 'NO QUOTE';
+        sb.className = 'badge-count bad';
+      }
+      return;
+    }
+    const ageS = Math.floor((Date.now() - tsMs) / 1000);
+    const d = new Date(tsMs);
+    const hhmm = d.toLocaleTimeString('en-US', { hour12:false, hour:'2-digit', minute:'2-digit' });
+    const dow  = d.toLocaleDateString('en-US', { weekday:'short' });
+    let human;
+    if (ageS < 120)        human = `${ageS}s ago`;
+    else if (ageS < 7200)  human = `${Math.floor(ageS/60)}m ago`;
+    else if (ageS < 172800) human = `${Math.floor(ageS/3600)}h ago`;
+    else                   human = `${Math.floor(ageS/86400)}d ago`;
+    if (ageS <= 5) {
+      sb.textContent = `LIVE · ${ageS}s`;
+      sb.className = 'badge-count ok';
+    } else if (ageS <= 90) {
+      sb.textContent = `DELAYED · ${human}`;
+      sb.className = 'badge-count';
+    } else {
+      // CME ES halts Fri 21:00Z → Sun 22:00Z, plus daily 21:00–22:00Z break
+      sb.textContent = `STALE — last ${dow} ${hhmm} local (${human})`;
+      sb.className = 'badge-count bad';
+    }
+  })();
 
   // L2 — DOM ladder
   if (q && q.bid && q.ask) {
@@ -2916,10 +2986,31 @@ async function refreshL23() {
     setCell('l2-bid-px', '—'); setCell('l2-bid-sz', '—');
     setCell('l2-ask-px', '—'); setCell('l2-ask-sz', '—');
     setCell('l2-spread', '—'); setCell('l2-spread-ticks', '—');
-    setCell('l2-spread-sub', 'no quote yet');
     setCellHTML('l2-imb', '<span style="color:var(--muted);">—</span>');
     document.getElementById('l2-bid-bar').style.width = '0%';
     document.getElementById('l2-ask-bar').style.width = '0%';
+
+    // No live quote — fall back to last 1m bar close so card isn't blank.
+    try {
+      const r = await fetch(`/api/order-flow/bars-1m?symbol=${symLocal}&n=1`,
+        { cache: 'no-store' });
+      if (r.ok) {
+        const lb = ((await r.json()).bars || []).slice(-1)[0];
+        if (lb && lb.close != null) {
+          const lbTs = new Date(lb.ts);
+          const lbStr = lbTs.toLocaleString('en-US', {
+            weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false });
+          const sess = cmeEsSessionStatus();
+          const note = sess.closed
+            ? `MARKET CLOSED — reopens ${sess.reopenLabel}`
+            : `feed silent · last bar ${lbStr}`;
+          setCellHTML('l2-spread-sub',
+            `<span style="color:var(--warn);">${note}</span> · last close <b>${lb.close.toFixed(2)}</b>`);
+          return;
+        }
+      }
+    } catch (e) { /* fall through */ }
+    setCell('l2-spread-sub', 'no quote · no bar history');
   }
 
   // L3 iceberg events feed — element removed (combined heatmap replaces it).
@@ -2967,6 +3058,33 @@ async function refreshL23Extras() {
     setCell('l2-micro', '—'); setCell('l2-micro-sub', '—');
     setCell('l2-spread-regime', '—'); setCell('l2-spread-regime-sub', '—');
   }
+
+  // RVOL 1m — current bar vol / mean(prior 20 bars vol). Weekend → mean=0.
+  (function () {
+    const vols = (bars1m || []).map(b => b.volume).filter(v => v != null);
+    if (vols.length < 5) {
+      setCell('l2-rvol', '—');
+      setCell('l2-rvol-sub', 'need 5+ bars');
+      return;
+    }
+    const cur = vols[vols.length - 1];
+    const prior = vols.slice(Math.max(0, vols.length - 21), vols.length - 1);
+    const mean = prior.reduce((a, b) => a + b, 0) / Math.max(1, prior.length);
+    if (mean <= 0) {
+      setCell('l2-rvol', '—');
+      setCell('l2-rvol-sub', `mean=0 (n=${prior.length})`);
+      return;
+    }
+    const rvol = cur / mean;
+    let color = 'var(--muted)';
+    if (rvol >= 2.0)      color = 'var(--bad)';   // hot
+    else if (rvol >= 1.5) color = 'var(--ok)';
+    else if (rvol >= 1.0) color = 'var(--ink)';
+    else if (rvol < 0.7)  color = 'var(--dim)';   // cold
+    setCell('l2-rvol', `${rvol.toFixed(2)}×`, color);
+    setCell('l2-rvol-sub',
+      `cur ${cur.toFixed(0)} · μ${prior.length} ${mean.toFixed(0)}`);
+  })();
 
   // Filter to last 30m and only iceberg for pressure metrics
   const now = Date.now();

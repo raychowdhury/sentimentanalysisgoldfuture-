@@ -17,6 +17,8 @@ This document is the authoritative spec for the R2 forward paper-simulation MVP.
 - **2026-05-08T22:00Z** — First live paper-sim trial (review at `docs/reviews/paper_sim_first_live_trial_20260508T220000Z.md`): 3 trades settled (overshoot from intended 1), final equity +1.69R, no engine errors, disable + force-close paths exercised. Trial surfaced two doc gaps: (a) §7/§9 mfe/mae gate broke on early exits; (b) no per-iteration trade cap. Both addressed below.
 - **2026-05-08T22:30Z** — §7 mfe/mae gate refined to **window-aware** (subset-bound for early exits, ±0.05R direct for time-stopped). §9 P2 gate row (b) updated to match. New §12 documents per-iteration trade-cap design options (α: explicit cap field + CLI; β: batch-level scope re-frame); decision deferred. No code change. No schema bump. `schema_version` remains 1.
 - **2026-05-08T23:00Z** — Approved Option α + Option β. Implemented: engine field `state.run_cap`, counter `fires_skipped_run_cap`, on_fire `skip_run_cap` path, per-pass baseline. New CLI `scripts/paper_sim_set_run_cap.py`. Tests T5a–T5e added; T1–T4 regression confirmed. §4 risk controls + §5 manual controls + §12 updated. `engine_version` bumped 0.1.0 → 0.1.1. `schema_version` remains 1 (additive optional fields). No changes to: rules, thresholds, config.py, ml_engine, predictor, alert_engine, ingest, outcome scoring, horizon, R7 paths, broker, dashboard, monitor_loop.
+- **2026-05-15T18:00Z** — Trial #2 closed and reviewed at `docs/reviews/paper_sim_second_live_trial_20260515T173000Z.md`. R1 extended-sample re-review at `docs/reviews/r1_n39_live_extended_20260515T173000Z.md` (KEEP-WATCH-DEEPER). Paper-sim divergence diagnosis confirmed upstream 15m bar revision as root cause of 3/8 trial #2 SUB-FAIL reconciliations.
+- **2026-05-15T19:00Z** — **Mitigation A implemented:** `OpenPosition.bar_snapshots` lazy freeze on first `on_bar` visit; persists to `paper_sim_book.json` and hydrates on restart; carried into `paper_sim_orders.jsonl` close record for self-contained audit. Engine bumped 0.1.1 → 0.2.0. §2.2 + §2.3 schemas + §3 lifecycle + §7 reconciliation updated. Tests T6a–T6f added; T1–T5 regression confirmed (15/15 tests pass). Backward-compat with engine ≤ 0.1.1 state files (legacy positions hydrate with empty `bar_snapshots` list). `schema_version` remains 1. No changes to: rules, thresholds, config.py, ml_engine, predictor, alert_engine, ingest, outcome scoring, horizon, R7 paths, broker, dashboard, monitor_loop, CLI scripts.
 
 ---
 
@@ -130,7 +132,11 @@ Open positions. MVP holds 0 or 1 position.
       "mfe_R_seen": 0.0,
       "mae_R_seen": 0.0,
       "session_at_entry": "ETH",
-      "sequence_open": 1
+      "sequence_open": 1,
+      "bar_snapshots": [
+        {"bar_ts": "2026-05-08T13:30:00Z", "high": 7263.5, "low": 7259.0, "close": 7261.25},
+        {"bar_ts": "2026-05-08T13:45:00Z", "high": 7266.0, "low": 7260.5, "close": 7264.0}
+      ]
     }
   ]
 }
@@ -145,6 +151,7 @@ Open positions. MVP holds 0 or 1 position.
 - `unrealized_R = (current_px - entry_px) * direction / atr_at_entry`.
 - `mfe_R_seen` / `mae_R_seen` are running per-trade extremes from each bar's high/low, in R units, sign convention: MFE positive, MAE negative.
 - `session_at_entry`: one of `ETH | RTH_open | RTH_mid | RTH_close`.
+- `bar_snapshots` (Mitigation A, engine_version ≥ 0.2.0): frozen per-bar view paper-sim used to decide stop/target/mfe/mae for this trade. Lazy-appended on first `on_bar` visit of each bar (including the fire bar itself, since the engine calls `on_bar` once per bar in the frame); reused on subsequent visits to the same `bar_ts` even if the live joined frame later revises high/low/close. Max length = `time_stop_bars`. Each entry: `{bar_ts: ISO8601, high: float, low: float, close: float}`. Missing on legacy positions written by engine_version ≤ 0.1.1 → hydrates as empty list (graceful degradation).
 - File rewritten atomically on every position change AND on every mtm bar.
 
 ### 2.3 `paper_sim_orders.jsonl`
@@ -195,7 +202,11 @@ Append-only fill log. One JSON object per line. Two record types: `open`, `close
   "mfe_R_seen": 2.05,
   "mae_R_seen": -0.21,
   "tie_break_applied": false,
-  "engine_version": "0.1.0",
+  "bar_snapshots": [
+    {"bar_ts": "2026-05-08T13:30:00Z", "high": 7263.5, "low": 7259.0, "close": 7261.25},
+    {"bar_ts": "2026-05-08T13:45:00Z", "high": 7266.0, "low": 7260.5, "close": 7264.0}
+  ],
+  "engine_version": "0.2.0",
   "written_ts": "2026-05-08T15:30:01.456789Z"
 }
 ```
@@ -204,6 +215,7 @@ Append-only fill log. One JSON object per line. Two record types: `open`, `close
 - `exit_reason ∈ { stop, target, time_stop, manual, auto_pause_force_close }`.
 - `tie_break_applied=true` if same bar low ≤ stop_px AND high ≥ target_px (stop-first rule applied).
 - `realized_R` computed as `(exit_px - entry_px) * direction / atr_at_entry` regardless of exit reason.
+- `bar_snapshots` (Mitigation A, engine_version ≥ 0.2.0): self-contained audit trail of the fire-time bar view paper-sim used to decide this trade. Order matches visit order. Length = `bars_held`. Each entry: `{bar_ts: ISO8601, high: float, low: float, close: float}`. Missing on records written by engine_version ≤ 0.1.1.
 - File is append-only. Never rewrite. Never delete lines. Reset operation rotates file (see §6).
 
 ### 2.4 `paper_sim_equity.jsonl`
@@ -255,9 +267,17 @@ on_bar(bar B, high_B, low_B, close_B):
     if state.auto_pause.active:                return
     for each open position p:
         p.bars_held += 1
-        update p.mfe_R_seen, p.mae_R_seen from high_B, low_B
-        stop_hit   = (low_B  <= p.stop_px)   if p.direction == +1 else (high_B >= p.stop_px)
-        target_hit = (high_B >= p.target_px) if p.direction == +1 else (low_B  <= p.target_px)
+        # Mitigation A — lazy bar snapshot freeze (engine_version >= 0.2.0).
+        snap = first s in p.bar_snapshots where s.bar_ts == B
+        if snap is None:
+            snap = {bar_ts: B, high: high_B, low: low_B, close: close_B}
+            p.bar_snapshots.append(snap)
+        # All subsequent logic for this bar uses snap.high / snap.low /
+        # snap.close, NOT the caller's args. Caller args may have been
+        # revised upstream after first visit.
+        update p.mfe_R_seen, p.mae_R_seen from snap.high, snap.low
+        stop_hit   = (snap.low  <= p.stop_px)   if p.direction == +1 else (snap.high >= p.stop_px)
+        target_hit = (snap.high >= p.target_px) if p.direction == +1 else (snap.low  <= p.target_px)
         time_stop  = (p.bars_held >= p.time_stop_bars)
         if stop_hit and target_hit:
             close at stop_px, exit_reason="stop", tie_break_applied=true     # conservative
@@ -266,13 +286,13 @@ on_bar(bar B, high_B, low_B, close_B):
         elif target_hit:
             close at target_px, exit_reason="target"
         elif time_stop:
-            close at close_B, exit_reason="time_stop"
+            close at snap.close, exit_reason="time_stop"
         else:
-            p.current_px = close_B
+            p.current_px = snap.close
             p.unrealized_R updated
             continue
         on close:
-            append close record per §2.3
+            append close record per §2.3 (includes p.bar_snapshots)
             update state.counters.trades_closed_total
             update state.counters.consecutive_losses (reset on win, increment on loss)
             update state.watermarks
@@ -373,6 +393,8 @@ Aggregate-level reconciliation:
 - Track `paper_sim mean_R` vs `outcomes mean_fwd_r_signed` separately at every checkpoint. Both are reported. Neither is the canonical "truth."
 
 Reconciliation is informational only; does NOT auto-correct paper trades.
+
+**Mitigation A (engine_version ≥ 0.2.0):** with per-bar snapshots frozen on first visit, paper-sim's internal mfe/mae/realized_R values are stable against upstream bar revisions during the trade window. Any §7 SUB-FAIL surfaced post-Mitigation-A therefore isolates **upstream bar revision** (joined frame's bar high/low changed between paper-sim's last on_bar visit and outcome tracker's settle) as the cause, NOT engine bug. Trial #2 (engine 0.1.1) showed ~3/8 SUB-FAIL rate from this divergence source; future trials should show how often the divergence persists once paper-sim's view is frozen. The subset-bound check is still the right gate semantics — paper window strictly subset of outcome window — but its failures will now be more diagnostic.
 
 ---
 

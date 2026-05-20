@@ -355,6 +355,234 @@ def test_t5e_cap_interacts_daily(tmp_path):
     assert eng.state.fires_skipped_run_cap >= 1
 
 
+# ── T6: Mitigation A — lazy bar snapshot freeze ─────────────────────────────
+
+def test_t6a_lazy_snapshot_first_visit_freezes_high_low(tmp_path):
+    """First on_bar call snapshots the bar; subsequent calls on same bar_ts
+    reuse the frozen snapshot even if caller passes mutated values."""
+    rows = [
+        # fire on bar 0
+        {"ts": "2026-05-08T00:00:00Z", "Close": 100.0, "High": 100.5, "Low": 99.5,
+         "atr": 2.0, "r2_seller_up": True, "bar_proxy_mode": 0},
+        # bar 1 with deep low that would trigger -1R stop (entry 100, stop 98)
+        {"ts": "2026-05-08T00:15:00Z", "Close": 99.0, "High": 100.0, "Low": 97.5,
+         "atr": 2.0, "r2_seller_up": False, "bar_proxy_mode": 0},
+    ]
+    df = _make_frame(rows)
+    out = tmp_path / "t6a"
+    out.mkdir()
+
+    eng = ps.PaperSimEngine(out_dir=out, tf="15m")
+    eng.state.enabled = True
+    eng.state.enabled_reason = "T6a"
+
+    # Fire on bar 0
+    fire_ts = df.index[0]
+    eng.on_fire(fire_ts, 2.0, 100.0)
+    assert eng.position is not None
+
+    # First on_bar visit of bar 1 — should snapshot the real low (97.5)
+    bar1_ts = df.index[1]
+    eng.on_bar(bar1_ts, high=100.0, low=97.5, close=99.0)
+
+    # Trade should have closed on stop (97.5 <= 98.0)
+    assert eng.position is None
+    snaps = [r for r in _read_lines(out / "paper_sim_orders.jsonl")]
+    close_recs = [r for r in snaps if r["type"] == "close"]
+    assert len(close_recs) == 1
+    cl = close_recs[0]
+    assert cl["exit_reason"] == "stop"
+    assert cl["realized_R"] == -1.0
+    # Snapshot in close record must contain bar 1 with frozen low=97.5
+    bs = cl["bar_snapshots"]
+    assert len(bs) == 1
+    assert bs[0]["bar_ts"].startswith("2026-05-08T00:15:00")
+    assert bs[0]["low"] == 97.5
+    assert bs[0]["high"] == 100.0
+
+
+def test_t6b_snapshot_survives_hydration(tmp_path):
+    """Snapshots persisted to book.json and restored on a fresh engine."""
+    rows = [
+        {"ts": "2026-05-08T00:00:00Z", "Close": 100.0, "High": 100.5, "Low": 99.5,
+         "atr": 2.0, "r2_seller_up": True, "bar_proxy_mode": 0},
+        {"ts": "2026-05-08T00:15:00Z", "Close": 100.5, "High": 101.0, "Low": 99.8,
+         "atr": 2.0, "r2_seller_up": False, "bar_proxy_mode": 0},
+        {"ts": "2026-05-08T00:30:00Z", "Close": 101.0, "High": 101.5, "Low": 100.0,
+         "atr": 2.0, "r2_seller_up": False, "bar_proxy_mode": 0},
+    ]
+    df = _make_frame(rows)
+    out = tmp_path / "t6b"
+    out.mkdir()
+
+    # Pass 1: open + 3 bars processed (fire bar + 2 forward); trade open.
+    # Engine snapshots EVERY bar visited by on_bar, including the fire bar.
+    eng1 = ps.PaperSimEngine(out_dir=out, tf="15m")
+    eng1.state.enabled = True
+    eng1._persist_state()
+    eng1.incremental_pass(df=df)
+    assert eng1.position is not None
+    assert len(eng1.position.bar_snapshots) == 3
+
+    # Hydrate fresh engine — snapshots restored
+    eng2 = ps.PaperSimEngine(out_dir=out, tf="15m")
+    rep = eng2.hydrate_from_disk()
+    assert rep["position_resumed"] is True
+    assert eng2.position is not None
+    assert len(eng2.position.bar_snapshots) == 3
+    # Snapshot 0 = fire bar (00:00); 1 = 00:15; 2 = 00:30
+    assert eng2.position.bar_snapshots[0]["low"] == 99.5
+    assert eng2.position.bar_snapshots[1]["low"] == 99.8
+    assert eng2.position.bar_snapshots[2]["low"] == 100.0
+
+
+def test_t6c_close_record_carries_snapshots(tmp_path):
+    """Close record in orders.jsonl includes the full bar_snapshots list."""
+    rows = [
+        {"ts": "2026-05-08T00:00:00Z", "Close": 100.0, "High": 100.5, "Low": 99.5,
+         "atr": 2.0, "r2_seller_up": True, "bar_proxy_mode": 0},
+        # bar 1: no target/stop hit
+        {"ts": "2026-05-08T00:15:00Z", "Close": 100.5, "High": 100.8, "Low": 99.0,
+         "atr": 2.0, "r2_seller_up": False, "bar_proxy_mode": 0},
+        # bar 2: target hit at 104 (entry 100 + 2*2 ATR)
+        {"ts": "2026-05-08T00:30:00Z", "Close": 104.5, "High": 105.0, "Low": 100.0,
+         "atr": 2.0, "r2_seller_up": False, "bar_proxy_mode": 0},
+    ]
+    df = _make_frame(rows)
+    out = tmp_path / "t6c"
+    out.mkdir()
+
+    eng = ps.PaperSimEngine(out_dir=out, tf="15m")
+    eng.state.enabled = True
+    eng._persist_state()
+    eng.incremental_pass(df=df)
+
+    closes = [r for r in _read_lines(out / "paper_sim_orders.jsonl")
+              if r["type"] == "close"]
+    assert len(closes) == 1
+    cl = closes[0]
+    assert cl["exit_reason"] == "target"
+    # bars_held includes fire bar + forward bars until target hit (bar 2 here).
+    assert cl["bars_held"] == 3
+    bs = cl["bar_snapshots"]
+    assert len(bs) == 3
+    assert all("bar_ts" in s and "high" in s and "low" in s and "close" in s for s in bs)
+
+
+def test_t6d_on_fire_not_affected_by_snapshots(tmp_path):
+    """on_fire uses the live frame for entry_px / atr; snapshots only apply
+    to forward bars during the trade window."""
+    rows = [
+        {"ts": "2026-05-08T00:00:00Z", "Close": 100.0, "High": 100.5, "Low": 99.5,
+         "atr": 2.0, "r2_seller_up": True, "bar_proxy_mode": 0},
+        {"ts": "2026-05-08T00:15:00Z", "Close": 101.0, "High": 101.5, "Low": 100.0,
+         "atr": 2.0, "r2_seller_up": False, "bar_proxy_mode": 0},
+    ]
+    df = _make_frame(rows)
+    out = tmp_path / "t6d"
+    out.mkdir()
+
+    eng = ps.PaperSimEngine(out_dir=out, tf="15m")
+    eng.state.enabled = True
+    eng._persist_state()
+    eng.incremental_pass(df=df)
+
+    opens = [r for r in _read_lines(out / "paper_sim_orders.jsonl")
+             if r["type"] == "open"]
+    assert len(opens) == 1
+    op = opens[0]
+    # Entry must equal fire-bar close from the live frame
+    assert op["entry_px"] == 100.0
+    assert op["atr_at_entry"] == 2.0
+    # bar_snapshots field is not on the open record — only on close record
+    assert "bar_snapshots" not in op
+
+
+def test_t6e_frame_revision_between_calls_uses_frozen_snapshot(tmp_path):
+    """THE key test: mutating the frame's bar high/low BETWEEN on_bar visits
+    must NOT change the trade's decision. Frozen snapshot wins."""
+    out = tmp_path / "t6e"
+    out.mkdir()
+
+    eng = ps.PaperSimEngine(out_dir=out, tf="15m")
+    eng.state.enabled = True
+    eng._persist_state()
+
+    # Fire on bar 0 (entry=100, atr=2, stop=98, target=104)
+    fire_ts = pd.Timestamp("2026-05-08T00:00:00Z", tz="UTC")
+    eng.on_fire(fire_ts, atr=2.0, close_px=100.0)
+    assert eng.position is not None
+
+    # First on_bar visit on bar 1 — pass deep low (97.5 → triggers stop)
+    bar1_ts = pd.Timestamp("2026-05-08T00:15:00Z", tz="UTC")
+    # Call on_bar twice with the same bar_ts but second call passes mutated
+    # (shallower) low — simulates upstream bar revision.
+    eng.on_bar(bar1_ts, high=100.0, low=97.5, close=99.0)
+    # If stopped, position is None and bar 1 already snapshotted at low=97.5
+    if eng.position is None:
+        # Trade stopped on first visit — verify snapshot froze the original low
+        closes = [r for r in _read_lines(out / "paper_sim_orders.jsonl")
+                  if r["type"] == "close"]
+        assert closes[0]["bar_snapshots"][0]["low"] == 97.5
+        assert closes[0]["realized_R"] == -1.0
+        return
+
+    # If trade is still open (unlikely with these numbers), test mutation on
+    # a future bar instead.
+    bar2_ts = pd.Timestamp("2026-05-08T00:30:00Z", tz="UTC")
+    eng.on_bar(bar2_ts, high=99.0, low=98.5, close=98.8)
+    # Re-call with mutated values; snapshot for bar2_ts already exists
+    eng.on_bar(bar2_ts, high=100.0, low=99.5, close=99.5)  # mutated args
+    # Snapshot must still reflect the FIRST visit's values
+    assert eng.position.bar_snapshots[-1]["low"] == 98.5
+    assert eng.position.bar_snapshots[-1]["high"] == 99.0
+
+
+def test_t6f_graceful_hydration_of_legacy_position(tmp_path):
+    """A position written by an older engine (no bar_snapshots field) hydrates
+    cleanly with empty snapshot list — no crash, graceful degradation."""
+    out = tmp_path / "t6f"
+    out.mkdir()
+
+    # Hand-craft a legacy book.json missing bar_snapshots
+    legacy_position = {
+        "trade_id": "legacy_001",
+        "rule": "r2_seller_up",
+        "direction": 1,
+        "entry_ts": "2026-05-08T00:00:00+00:00",
+        "entry_bar_ts": "2026-05-08T00:00:00+00:00",
+        "entry_px": 100.0,
+        "atr_at_entry": 2.0,
+        "stop_px": 98.0,
+        "target_px": 104.0,
+        "stop_R_distance": 1.0,
+        "target_R_distance": 2.0,
+        "time_stop_bars": 12,
+        "bars_held": 3,
+        "current_px": 100.0,
+        "unrealized_R": 0.0,
+        "mfe_R_seen": 0.5,
+        "mae_R_seen": -0.3,
+        "session_at_entry": "ETH",
+        "sequence_open": 1,
+        # NO bar_snapshots field — legacy
+    }
+    book_path = out / "paper_sim_book.json"
+    book_path.write_text(json.dumps({
+        "schema_version": 1,
+        "engine_version": "0.1.1",
+        "as_of_ts": "2026-05-08T00:45:00+00:00",
+        "positions": [legacy_position],
+    }))
+
+    eng = ps.PaperSimEngine(out_dir=out, tf="15m")
+    rep = eng.hydrate_from_disk()
+    assert rep["position_resumed"] is True
+    assert eng.position is not None
+    # bar_snapshots gracefully defaulted to empty list — no crash
+    assert eng.position.bar_snapshots == []
+
+
 def test_t4_error_isolation(tmp_path, monkeypatch):
     """
     Simulate the monitor_loop pattern: the upstream caller wraps

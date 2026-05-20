@@ -46,7 +46,7 @@ from order_flow_engine.src.realflow_compare import NY_TZ
 
 
 SCHEMA_VERSION = 1
-ENGINE_VERSION = "0.1.1"
+ENGINE_VERSION = "0.2.0"
 
 DEFAULT_RULE = "r2_seller_up"
 DEFAULT_TARGET_R = 2.0
@@ -150,6 +150,11 @@ class OpenPosition:
     mae_R_seen: float = 0.0
     session_at_entry: str = "ETH"
     sequence_open: int = 0
+    # Mitigation A — frozen per-bar view paper-sim used to decide stop/target/mfe/mae.
+    # Lazy-appended on first on_bar visit of each bar; reused on later visits even
+    # if the live joined frame later revises the same bar's high/low/close.
+    # Max length = time_stop_bars. Each entry: {bar_ts, high, low, close}.
+    bar_snapshots: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -371,6 +376,7 @@ class PaperSimEngine:
                     mae_R_seen=float(p.get("mae_R_seen", 0.0)),
                     session_at_entry=p.get("session_at_entry", "ETH"),
                     sequence_open=int(p.get("sequence_open", 0)),
+                    bar_snapshots=list(p.get("bar_snapshots", [])),
                 )
                 report["position_resumed"] = True
             report["book_loaded"] = True
@@ -417,6 +423,7 @@ class PaperSimEngine:
                 "mae_R_seen": round(p.mae_R_seen, 4),
                 "session_at_entry": p.session_at_entry,
                 "sequence_open": p.sequence_open,
+                "bar_snapshots": list(p.bar_snapshots),
             })
         payload = {
             "schema_version": SCHEMA_VERSION,
@@ -577,23 +584,45 @@ class PaperSimEngine:
             atr = p.atr_at_entry
             d = p.direction
 
+            # Mitigation A — lazy bar snapshot freeze.
+            # If this bar_ts is already in the position's snapshot list (e.g.
+            # idempotent re-process or hydrate-then-re-visit), reuse those
+            # frozen high/low/close. Otherwise append a fresh snapshot from
+            # the caller's frame values and use those.
+            snap = next((s for s in p.bar_snapshots
+                         if s.get("bar_ts") == bar_iso), None)
+            if snap is None:
+                snap = {
+                    "bar_ts": bar_iso,
+                    "high":   float(high),
+                    "low":    float(low),
+                    "close":  float(close),
+                }
+                p.bar_snapshots.append(snap)
+            # All subsequent stop/target/mfe/mae logic operates on snapshot
+            # values, not caller's args. Caller args may have been revised
+            # upstream after first visit.
+            bar_high  = float(snap["high"])
+            bar_low   = float(snap["low"])
+            bar_close = float(snap["close"])
+
             # Update mfe / mae from this bar's range, in R units.
             if d > 0:
-                bar_mfe_R = (high - p.entry_px) / atr
-                bar_mae_R = (low - p.entry_px) / atr
+                bar_mfe_R = (bar_high - p.entry_px) / atr
+                bar_mae_R = (bar_low - p.entry_px) / atr
             else:
-                bar_mfe_R = (p.entry_px - low) / atr
-                bar_mae_R = (p.entry_px - high) / atr
+                bar_mfe_R = (p.entry_px - bar_low) / atr
+                bar_mae_R = (p.entry_px - bar_high) / atr
             p.mfe_R_seen = max(p.mfe_R_seen, float(bar_mfe_R))
             p.mae_R_seen = min(p.mae_R_seen, float(bar_mae_R))
 
-            # Touch checks
+            # Touch checks (against frozen snapshot)
             if d > 0:
-                stop_hit = low <= p.stop_px
-                target_hit = high >= p.target_px
+                stop_hit = bar_low <= p.stop_px
+                target_hit = bar_high >= p.target_px
             else:
-                stop_hit = high >= p.stop_px
-                target_hit = low <= p.target_px
+                stop_hit = bar_high >= p.stop_px
+                target_hit = bar_low <= p.target_px
             time_stop = p.bars_held >= p.time_stop_bars
 
             tie_break = bool(stop_hit and target_hit)
@@ -609,9 +638,9 @@ class PaperSimEngine:
                 exit_px = p.target_px
             elif time_stop:
                 close_reason = "time_stop"
-                exit_px = float(close)
+                exit_px = bar_close
             else:
-                p.current_px = float(close)
+                p.current_px = bar_close
                 p.unrealized_R = (p.current_px - p.entry_px) * d / atr
                 close_reason = None
                 exit_px = None  # type: ignore
@@ -650,6 +679,10 @@ class PaperSimEngine:
                     "mfe_R_seen": round(float(p.mfe_R_seen), 4),
                     "mae_R_seen": round(float(p.mae_R_seen), 4),
                     "tie_break_applied": tie_break,
+                    # Mitigation A — fire-time bar view paper-sim used to decide
+                    # this trade. Makes orders.jsonl self-contained for audit
+                    # regardless of any later joined-frame revisions.
+                    "bar_snapshots": list(p.bar_snapshots),
                     "engine_version": ENGINE_VERSION,
                     "written_ts": _now_iso(),
                 })
