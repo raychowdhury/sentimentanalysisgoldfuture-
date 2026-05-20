@@ -2702,6 +2702,21 @@ function renderDetail(unit, d) {
   renderTradeSection(d);
 }
 
+// Lightweight-Charts setData requires strictly increasing unique time keys.
+// Some series (spread strategies combining multiple contracts) ship rows with
+// duplicate timestamps. Keep the LAST value per time so the cumulative series
+// reflects the final state at each date.
+function _dedupeByTime(series) {
+  if (!series || !series.length) return series;
+  const seen = new Map();
+  for (const p of series) seen.set(p.time, p);  // last wins
+  return Array.from(seen.values()).sort((a, b) => {
+    if (typeof a.time === "string" && typeof b.time === "string")
+      return a.time.localeCompare(b.time);
+    return (a.time > b.time ? 1 : a.time < b.time ? -1 : 0);
+  });
+}
+
 function renderDrawdownChart(dd) {
   const el = document.getElementById("ddChart");
   el.innerHTML = "";
@@ -2720,7 +2735,7 @@ function renderDrawdownChart(dd) {
     lineColor: "#f87171", topColor: "rgba(248,113,113,.22)",
     bottomColor: "rgba(248,113,113,.65)", lineWidth: 2,
   });
-  s.setData(dd);
+  s.setData(_dedupeByTime(dd));
   _ddChart.timeScale().fitContent();
 }
 
@@ -2738,11 +2753,12 @@ function renderRollingSharpe(rs) {
     timeScale: { borderColor: "#1e293b", timeVisible: false },
     crosshair: { mode: 1 },
   });
-  // Skip leading zero-warmup bars so the chart starts where the rolling window
-  // actually has data. Backend ships 0 for bars before the window fills.
-  let firstNonZero = rs.findIndex(p => Math.abs(p.value) > 1e-9);
+  // Dedupe first (spread series ship multiple rows per date), then skip leading
+  // zero-warmup bars so chart starts where the rolling window has real data.
+  const clean = _dedupeByTime(rs);
+  let firstNonZero = clean.findIndex(p => Math.abs(p.value) > 1e-9);
   if (firstNonZero < 0) firstNonZero = 0;
-  const live = rs.slice(firstNonZero);
+  const live = clean.slice(firstNonZero);
   const s = _rsChart.addLineSeries({ color: "#60a5fa", lineWidth: 2 });
   s.setData(live);
   // zero reference line — brighter than before so visible against panel bg
@@ -3412,13 +3428,13 @@ function renderEquityChart(equity, benchmark) {
     const bh = _eqChart.addLineSeries({
       color: "#64748b", lineWidth: 1, lineStyle: 2,  // dashed muted line
     });
-    bh.setData(benchmark);
+    bh.setData(_dedupeByTime(benchmark));
   }
   const ls = _eqChart.addAreaSeries({
     lineColor: "#fbbf24", topColor: "rgba(251,191,36,.3)",
     bottomColor: "rgba(251,191,36,.02)", lineWidth: 2,
   });
-  ls.setData(equity);
+  ls.setData(_dedupeByTime(equity));
   _eqChart.timeScale().fitContent();
 }
 
