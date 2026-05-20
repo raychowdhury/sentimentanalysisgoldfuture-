@@ -27,23 +27,47 @@
     .top-meta b { color:var(--ink); font-weight:600; }
 
     .controls {
-      display:flex; align-items:center; gap:.6rem; padding:.4rem .8rem;
+      display:flex; align-items:center; gap:.9rem; padding:.45rem .8rem;
       background:var(--panel2); border-bottom:1px solid var(--border);
-      font-size:.75rem;
+      font-size:.75rem; flex-wrap:wrap;
     }
+    .ctl-group { display:flex; align-items:center; gap:.45rem; }
+    .ctl-group + .ctl-group { padding-left:.9rem; border-left:1px solid var(--border); }
+    .ctl-actions { margin-left:auto; gap:.4rem; }
     .controls label { color:var(--muted); text-transform:uppercase; letter-spacing:.05em;
-      font-size:.65rem; }
+      font-size:.6rem; font-weight:600; }
     .controls input, .controls select {
       background:var(--bg); color:var(--ink); border:1px solid var(--border);
-      padding:.25rem .5rem; border-radius:3px; font-size:.75rem;
+      padding:.28rem .5rem; border-radius:3px; font-size:.75rem;
       font-family:ui-monospace,monospace;
     }
-    .controls button {
-      background:var(--info); color:#0a0e16; border:none; padding:.3rem .7rem;
-      border-radius:3px; cursor:pointer; font-weight:700; font-size:.72rem;
+    .controls input:focus, .controls select:focus {
+      outline:none; border-color:var(--info);
     }
-    .controls button.ghost { background:var(--panel); color:var(--ink); border:1px solid var(--border); }
-    .controls button:hover { filter:brightness(1.1); }
+    .controls button {
+      background:var(--panel); color:var(--ink);
+      border:1px solid var(--border);
+      padding:.32rem .65rem; border-radius:3px; cursor:pointer;
+      font-weight:600; font-size:.72rem; letter-spacing:.02em;
+      transition: border-color .12s, background .12s, color .12s;
+    }
+    .controls button:hover { border-color:var(--info); color:#fff; }
+    .controls button.primary {
+      background:var(--accent); color:#0a0e16; border-color:var(--accent);
+      font-weight:700; padding:.34rem .85rem;
+    }
+    .controls button.primary:hover { filter:brightness(1.08); color:#0a0e16; }
+    .controls button.quiet {
+      background:transparent; border-color:transparent; color:var(--muted);
+      padding:.32rem .45rem;
+    }
+    .controls button.quiet:hover { color:var(--ink); border-color:var(--border); background:var(--panel); }
+    .controls .sel-count {
+      color:var(--muted); font-size:.66rem; letter-spacing:.04em;
+      text-transform:uppercase; font-family:ui-monospace,monospace;
+      padding-left:.3rem;
+    }
+    .controls .sel-count b { color:var(--accent); font-weight:700; }
 
     /* left rail (replaces top tabs) */
     main {
@@ -121,20 +145,31 @@
 
     .grid-pane { background:var(--bg); padding:.6rem .8rem; overflow:auto; }
 
-    /* post-run quick-stat banner */
+    /* post-run quick-stat banner — grouped run summary */
     .quickstats {
-      display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-      gap:.4rem; margin-bottom:.6rem; padding:.5rem .6rem;
-      background:var(--panel); border:1px solid var(--border); border-radius:3px;
+      display:flex; flex-wrap:wrap; align-items:stretch;
+      gap:0; margin-bottom:.6rem;
+      background:var(--panel); border:1px solid var(--border); border-radius:4px;
+      overflow:hidden;
     }
-    .qs-cell { display:flex; flex-direction:column; gap:.1rem; }
-    .qs-cell .lbl { font-size:.6rem; color:var(--muted);
-      text-transform:uppercase; letter-spacing:.05em; }
+    .qs-title {
+      display:flex; align-items:center; padding:.55rem .8rem;
+      font-size:.6rem; text-transform:uppercase; letter-spacing:.08em;
+      color:var(--accent); font-weight:700; font-family:ui-monospace,monospace;
+      background:var(--panel2); border-right:1px solid var(--border);
+    }
+    .qs-group {
+      display:flex; gap:.85rem; padding:.5rem .8rem;
+    }
+    .qs-group + .qs-group { border-left:1px solid var(--border); }
+    .qs-cell { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+    .qs-cell .lbl { font-size:.58rem; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
     .qs-cell .val { font-family:ui-monospace,monospace; font-weight:700;
-      font-size:.9rem; }
+      font-size:.88rem; color:var(--ink); white-space:nowrap; }
     .qs-cell .val.pos { color:var(--buy); }
     .qs-cell .val.neg { color:var(--sell); }
-    .qs-cell .sub { font-size:.62rem; color:var(--dim);
+    .qs-cell .sub { font-size:.6rem; color:var(--dim);
       font-family:ui-monospace,monospace; }
 
     /* filter chips */
@@ -234,13 +269,17 @@
       gap:.4rem; }
 
     .card {
-      background:var(--panel); border:1px solid var(--border); border-radius:3px;
-      padding:.5rem .55rem; display:flex; flex-direction:column; gap:.35rem;
-      transition: border-color .12s, transform .08s;
+      background:var(--panel); border:1px solid var(--border); border-radius:4px;
+      padding:.6rem .7rem; display:flex; flex-direction:column; gap:.45rem;
+      transition: border-color .12s, transform .08s, background .12s;
       position:relative;
     }
-    .card:hover { border-color:var(--info); transform:translateY(-1px); }
+    .card:hover { border-color:#334155; transform:translateY(-1px); }
     .card.selected { border-color:var(--accent); background:var(--panel2); }
+    .card.selected::before {
+      content:""; position:absolute; left:0; top:0; bottom:0; width:2px;
+      background:var(--accent); border-radius:4px 0 0 4px;
+    }
     .card.has-result.pos { border-left:3px solid var(--buy); }
     .card.has-result.neg { border-left:3px solid var(--sell); }
 
@@ -298,52 +337,63 @@
     .card-grid.list .card.has-result.pos { background:rgba(52,211,153,.05); }
     .card-grid.list .card.has-result.neg { background:rgba(248,113,113,.05); }
 
-    .card-head { display:flex; align-items:center; gap:.4rem; }
-    .card-id {
-      font-family:ui-monospace,monospace; font-weight:700; font-size:.72rem;
-      color:var(--accent); padding:.05rem .35rem; background:var(--bg);
-      border-radius:2px;
+    .card-head { display:flex; align-items:center; gap:.5rem; }
+    .card-check {
+      flex:0 0 auto; width:14px; height:14px; cursor:pointer;
+      accent-color:var(--accent); margin:0;
     }
-    .card-name { font-size:.78rem; font-weight:600; color:var(--ink); flex:1;
-      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .card-check { margin-left:auto; }
+    .card-id {
+      font-family:ui-monospace,monospace; font-weight:700; font-size:.7rem;
+      color:var(--accent); padding:.05rem .35rem; background:var(--bg);
+      border-radius:2px; letter-spacing:.02em;
+    }
+    .card-name { font-size:.8rem; font-weight:600; color:var(--ink); flex:1;
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      letter-spacing:.005em; }
 
-    .card-meta { display:flex; gap:.3rem; flex-wrap:wrap; font-size:.62rem;
+    /* Compact single-line meta replacing the old pill grid */
+    .card-meta { display:flex; align-items:center; gap:.35rem; font-size:.64rem;
       font-family:ui-monospace,monospace; color:var(--muted);
-      text-transform:uppercase; letter-spacing:.04em; }
-    .pill { padding:.05rem .3rem; background:var(--bg); border:1px solid var(--border);
-      border-radius:2px; }
-    .pill.h-short  { color:var(--sell);  border-color:var(--sell); }
-    .pill.h-medium { color:var(--info);  border-color:var(--info); }
-    .pill.h-long   { color:var(--buy);   border-color:var(--buy); }
-    .pill.tier { color:var(--accent); border-color:var(--accent); }
+      text-transform:uppercase; letter-spacing:.05em;
+    }
+    .card-meta .sep { color:var(--dim); }
+    .card-meta .horizon.h-short  { color:var(--sell); }
+    .card-meta .horizon.h-medium { color:var(--info); }
+    .card-meta .horizon.h-long   { color:var(--buy);  }
+    .card-meta .tier { color:var(--ink); }
+    .card-meta .overlay { color:var(--warn); }
 
-    .badge { font-size:.6rem; font-weight:700; padding:.05rem .35rem;
-      border-radius:2px; text-transform:uppercase; letter-spacing:.04em;
-      font-family:ui-monospace,monospace; }
-    .b-impl   { background:var(--buy);   color:#0a0e16; }
-    .b-stub   { background:var(--dim);   color:var(--ink); }
-    .b-defer  { background:var(--defer); color:#0a0e16; }
-    .b-overlay{ background:var(--warn);  color:#0a0e16; }
+    .badge { font-size:.58rem; font-weight:700; padding:.1rem .4rem;
+      border-radius:2px; text-transform:uppercase; letter-spacing:.05em;
+      font-family:ui-monospace,monospace;
+    }
+    .badge.in-head { flex:0 0 auto; }
+    .b-impl   { background:transparent; color:var(--buy);   border:1px solid var(--buy); }
+    .b-stub   { background:transparent; color:var(--muted); border:1px solid var(--border); }
+    .b-defer  { background:transparent; color:var(--defer); border:1px solid var(--defer); }
+    .b-overlay{ background:transparent; color:var(--warn);  border:1px solid var(--warn); }
 
-    .card-desc { font-size:.7rem; color:var(--muted); line-height:1.35;
+    .card-desc { font-size:.72rem; color:var(--muted); line-height:1.4;
       display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
       overflow:hidden; }
     .card-note { font-size:.65rem; color:var(--defer); font-style:italic; line-height:1.3; }
-    .card-overlay { font-size:.62rem; color:var(--warn);
-      font-family:ui-monospace,monospace; }
 
     .card-actions { display:flex; gap:.3rem; margin-top:.15rem; }
     .btn-run {
-      flex:1; background:var(--info); color:#0a0e16; border:none;
-      padding:.3rem .5rem; border-radius:2px; cursor:pointer;
-      font-weight:700; font-size:.68rem; letter-spacing:.04em;
-      text-transform:uppercase; font-family:ui-monospace,monospace;
+      flex:1; background:var(--panel2); color:var(--ink);
+      border:1px solid var(--border);
+      padding:.32rem .5rem; border-radius:3px; cursor:pointer;
+      font-weight:600; font-size:.7rem; letter-spacing:.02em;
+      font-family: ui-sans-serif, -apple-system, system-ui, sans-serif;
+      transition: border-color .12s, background .12s, color .12s;
     }
-    .btn-run:hover { filter:brightness(1.1); }
-    .btn-run.deferred { background:var(--defer); }
-    .btn-run.ops     { background:var(--dim); color:var(--ink); }
-    .btn-run:disabled { opacity:.6; cursor:not-allowed; }
+    .btn-run:hover { border-color:var(--info); color:#fff; }
+    .btn-run.primary { background:var(--info); color:#0a0e16; border-color:var(--info); font-weight:700; }
+    .btn-run.primary:hover { filter:brightness(1.08); color:#0a0e16; }
+    .btn-run.deferred { background:transparent; color:var(--defer); border-color:var(--defer); }
+    .btn-run.ops      { background:transparent; color:var(--muted); }
+    .btn-run.icon     { flex:0 0 auto; padding:.32rem .55rem; }
+    .btn-run:disabled { opacity:.5; cursor:not-allowed; }
 
     /* ── results pane ─────────────────────────────────────────────────── */
     .results-pane {
@@ -411,81 +461,136 @@
     .lb-panel.open { max-height:80vh; overflow:auto; padding:.6rem .8rem .7rem; }
     .lb-panel .lb-wrap { background:transparent; border:none; padding:0; margin:0; }
     .lb-head {
-      display:flex; justify-content:space-between; align-items:center;
-      margin-bottom:.5rem; gap:1rem;
+      display:flex; justify-content:space-between; align-items:flex-end;
+      margin-bottom:.6rem; gap:1rem;
     }
-    .lb-title { font-size:.85rem; text-transform:uppercase; letter-spacing:.06em;
+    .lb-title-block { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+    .lb-title { font-size:.95rem; text-transform:uppercase; letter-spacing:.08em;
       color:var(--accent); font-weight:700; }
     .lb-title .count { color:var(--muted); font-weight:400; margin-left:.4rem;
       font-size:.7rem; }
-    .lb-controls { display:flex; gap:.5rem; align-items:center; }
+    .lb-context {
+      font-size:.66rem; color:var(--muted); font-family:ui-monospace,monospace;
+      letter-spacing:.03em;
+    }
+    .lb-context b { color:var(--ink); font-weight:600; }
+    .lb-context .sep { color:var(--dim); margin:0 .35rem; }
+    .lb-context .skip-toggle {
+      color:var(--warn); cursor:pointer; text-decoration:underline dotted;
+    }
+    .lb-context .skip-toggle:hover { color:#fcd34d; }
+    .lb-controls { display:flex; gap:.5rem; align-items:center; flex-shrink:0; }
     .lb-controls label { color:var(--muted); font-size:.65rem;
       text-transform:uppercase; letter-spacing:.05em; }
     .lb-controls select {
       background:var(--bg); color:var(--ink); border:1px solid var(--border);
-      padding:.2rem .4rem; border-radius:3px; font-size:.75rem;
+      padding:.22rem .45rem; border-radius:3px; font-size:.75rem;
       font-family:ui-monospace,monospace;
     }
     .lb-controls .lb-close {
-      background:var(--panel2); color:var(--muted); border:1px solid var(--border);
-      padding:.25rem .55rem; border-radius:3px; cursor:pointer;
-      font-size:.7rem; font-weight:700;
+      background:transparent; color:var(--muted); border:1px solid var(--border);
+      padding:.28rem .65rem; border-radius:3px; cursor:pointer;
+      font-size:.7rem; font-weight:600;
     }
     .lb-controls .lb-close:hover { color:var(--ink); border-color:var(--ink); }
 
+    /* Featured KPI strip — winner card dominates, window subdued */
     .lb-summary {
-      display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap:.5rem; margin-bottom:.55rem;
+      display:grid;
+      grid-template-columns: 1.55fr 1.05fr 1.05fr 1.2fr .85fr;
+      gap:.55rem; margin-bottom:.65rem;
+    }
+    @media (max-width: 1100px) {
+      .lb-summary { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
     }
     .lb-stat {
-      background:var(--bg); border:1px solid var(--border); border-radius:3px;
-      padding:.4rem .55rem;
+      background:var(--bg); border:1px solid var(--border); border-radius:4px;
+      padding:.55rem .7rem;
+      display:flex; flex-direction:column; justify-content:center;
     }
     .lb-stat .lbl { color:var(--muted); font-size:.6rem;
-      text-transform:uppercase; letter-spacing:.05em; margin-bottom:.15rem; }
-    .lb-stat .val { font-family:ui-monospace,monospace; font-size:.95rem;
-      font-weight:700; color:var(--ink); }
-    .lb-stat .sub { color:var(--accent); font-size:.7rem;
-      font-family:ui-monospace,monospace; margin-top:.1rem; }
-    .lb-stat.gold { border-color:var(--accent); }
+      text-transform:uppercase; letter-spacing:.06em; margin-bottom:.2rem;
+      font-weight:600;
+    }
+    .lb-stat .val { font-family:ui-monospace,monospace; font-size:1rem;
+      font-weight:700; color:var(--ink); line-height:1.15; }
+    .lb-stat .sub { color:var(--muted); font-size:.66rem;
+      font-family:ui-monospace,monospace; margin-top:.25rem;
+      letter-spacing:.02em;
+    }
+    .lb-stat.featured {
+      border-color:var(--accent);
+      background: linear-gradient(135deg, rgba(251,191,36,.10), rgba(251,191,36,.02));
+      padding:.7rem .85rem;
+    }
+    .lb-stat.featured .lbl { color:var(--accent); }
+    .lb-stat.featured .val { font-size:1.25rem; color:var(--accent); }
+    .lb-stat.featured .sub { color:var(--ink); font-weight:500; }
+    .lb-stat.muted {
+      border-color:transparent; background:transparent;
+    }
+    .lb-stat.muted .val { font-size:.78rem; color:var(--muted); }
+    .lb-stat.muted .sub { color:var(--dim); }
+    /* keep backwards-compat: any old .lb-stat.gold becomes featured */
+    .lb-stat.gold { border-color:var(--accent);
+      background: linear-gradient(135deg, rgba(251,191,36,.08), transparent); }
 
     .lb-table { width:100%; border-collapse:collapse;
       font-family:ui-monospace,monospace; font-size:.78rem; }
     .lb-table th {
-      text-align:left; padding:.4rem .5rem; color:var(--muted);
-      font-size:.62rem; text-transform:uppercase; letter-spacing:.05em;
+      text-align:left; padding:.45rem .55rem; color:var(--muted);
+      font-size:.6rem; text-transform:uppercase; letter-spacing:.06em;
       font-weight:600; border-bottom:1px solid var(--border);
-      position:sticky; top:0; background:var(--panel); z-index:1;
+      position:sticky; top:0; background:var(--panel); z-index:2;
     }
     .lb-table th.num { text-align:right; }
     .lb-table td {
-      padding:.4rem .5rem; border-bottom:1px dotted var(--border);
+      padding:.45rem .55rem; border-bottom:1px solid rgba(30,41,59,.4);
       vertical-align:middle;
     }
-    .lb-table tr { cursor:pointer; transition: background .08s; }
-    .lb-table tr:hover { background:var(--panel2); }
-    .lb-table tr.top1 { background:rgba(251,191,36,.12); }
-    .lb-table tr.top1:hover { background:rgba(251,191,36,.20); }
-    .lb-table tr.top2 { background:rgba(96,165,250,.10); }
-    .lb-table tr.top2:hover { background:rgba(96,165,250,.18); }
-    .lb-table tr.top3 { background:rgba(52,211,153,.08); }
-    .lb-table tr.top3:hover { background:rgba(52,211,153,.16); }
+    .lb-table tr {
+      cursor:pointer; transition: background .08s, box-shadow .08s;
+      position:relative;
+    }
+    .lb-table tbody tr:hover {
+      background:var(--panel2);
+      box-shadow: inset 2px 0 0 var(--info);
+    }
+    .lb-table tbody tr:hover .name { color:#fff; }
+    .lb-table tr.top1 { background:rgba(251,191,36,.10); }
+    .lb-table tr.top1:hover { background:rgba(251,191,36,.18);
+      box-shadow: inset 2px 0 0 var(--accent); }
+    .lb-table tr.top2 { background:rgba(96,165,250,.08); }
+    .lb-table tr.top2:hover { background:rgba(96,165,250,.16); }
+    .lb-table tr.top3 { background:rgba(52,211,153,.06); }
+    .lb-table tr.top3:hover { background:rgba(52,211,153,.14); }
+    .lb-table tr.active-row {
+      background:var(--panel2); box-shadow: inset 2px 0 0 var(--accent);
+    }
     .lb-table .rank { color:var(--dim); font-weight:700; text-align:right;
-      width:32px; }
-    .lb-table tr.top1 .rank { color:var(--accent); }
-    .lb-table .id { color:var(--accent); font-weight:700; width:48px; }
-    .lb-table .name { color:var(--ink); }
+      width:36px; font-size:.78rem; }
+    .lb-table tr.top1 .rank { color:var(--accent); font-size:.9rem; }
+    .lb-table tr.top2 .rank { color:var(--info);   font-size:.85rem; }
+    .lb-table tr.top3 .rank { color:var(--buy);    font-size:.85rem; }
+    .lb-table .id { color:var(--accent); font-weight:700; width:48px;
+      font-size:.74rem; }
+    .lb-table .name { color:var(--ink); padding-right:.5rem; }
     .lb-table .fam-tag {
-      display:inline-block; padding:.05rem .35rem; border-radius:2px;
-      font-size:.6rem; text-transform:uppercase; letter-spacing:.04em;
-      background:var(--bg); color:var(--muted); border:1px solid var(--border);
-      margin-left:.4rem; font-weight:600;
+      display:inline-block; padding:.08rem .4rem; border-radius:2px;
+      font-size:.58rem; text-transform:uppercase; letter-spacing:.05em;
+      background:transparent; color:var(--muted); border:1px solid var(--border);
+      margin-left:.45rem; font-weight:600; vertical-align:middle;
     }
     .lb-table .num { text-align:right; font-weight:600;
-      font-variant-numeric:tabular-nums; }
+      font-variant-numeric:tabular-nums; white-space:nowrap; }
     .lb-table .num.pos { color:var(--buy); }
     .lb-table .num.neg { color:var(--sell); }
     .lb-table .num.dim { color:var(--dim); }
+    .lb-table .inspect-hint {
+      visibility:hidden; color:var(--accent); font-size:.6rem;
+      letter-spacing:.04em; text-transform:uppercase;
+    }
+    .lb-table tbody tr:hover .inspect-hint { visibility:visible; }
 
     .lb-bar {
       display:inline-block; height:6px; background:var(--border);
@@ -501,10 +606,37 @@
     }
     .lb-progress-bar { height:100%; background:var(--info); transition:width .15s; }
     .lb-skipped {
-      margin-top:.5rem; padding-top:.4rem; border-top:1px dashed var(--border);
+      margin-top:.55rem; padding-top:.45rem; border-top:1px dashed var(--border);
       font-size:.66rem; color:var(--muted); font-family:ui-monospace,monospace;
     }
     .lb-skipped b { color:var(--warn); }
+    .lb-skipped details > summary {
+      cursor:pointer; list-style:none; color:var(--warn);
+      padding:.1rem 0; font-weight:600;
+      display:flex; align-items:center; gap:.4rem;
+    }
+    .lb-skipped details > summary::-webkit-details-marker { display:none; }
+    .lb-skipped details > summary::before {
+      content:"▸"; color:var(--muted); transition: transform .12s;
+      display:inline-block;
+    }
+    .lb-skipped details[open] > summary::before { transform: rotate(90deg); }
+    .lb-skipped details > summary:hover { color:#fcd34d; }
+    .lb-skipped .skip-list {
+      margin-top:.35rem; padding-left:1rem;
+      display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap:.2rem .6rem;
+    }
+    .lb-skipped .skip-row {
+      color:var(--muted); font-size:.64rem; line-height:1.4;
+    }
+    .lb-skipped .skip-row .skip-id {
+      color:var(--accent); font-weight:700; margin-right:.3rem;
+    }
+    .lb-skipped .skip-row .skip-status {
+      color:var(--warn); margin-right:.3rem;
+    }
+    .lb-skipped .skip-row .skip-note { color:var(--dim); }
 
     /* modal */
     .modal-overlay {
@@ -520,21 +652,56 @@
       box-shadow:0 8px 40px rgba(0,0,0,.6);
     }
     .modal-head {
-      display:flex; align-items:center; gap:.8rem; padding:.6rem .9rem;
+      display:flex; align-items:center; gap:.9rem;
+      padding:.7rem 1rem .6rem;
       background:var(--panel2); border-bottom:1px solid var(--border);
       flex-shrink:0;
     }
-    .modal-head .mid { font-family:ui-monospace,monospace; color:var(--accent);
-      font-weight:700; font-size:.95rem; }
-    .modal-head .mname { color:var(--ink); font-size:.85rem; font-weight:600; }
-    .modal-head .mmeta { color:var(--muted); font-size:.7rem;
-      font-family:ui-monospace,monospace; }
-    .modal-head .mclose {
-      margin-left:auto; background:var(--panel); color:var(--ink);
-      border:1px solid var(--border); padding:.3rem .7rem; border-radius:3px;
-      cursor:pointer; font-weight:700; font-size:.75rem;
+    .modal-head .mtitle-wrap {
+      display:flex; flex-direction:column; gap:.15rem; min-width:0; flex:1;
     }
-    .modal-head .mclose:hover { border-color:var(--sell); color:var(--sell); }
+    .modal-head .mtitle-row {
+      display:flex; align-items:baseline; gap:.55rem; min-width:0;
+    }
+    .modal-head .mid {
+      font-family:ui-monospace,monospace; color:var(--accent);
+      font-weight:700; font-size:.78rem;
+      background:var(--bg); padding:.1rem .4rem; border-radius:3px;
+      flex-shrink:0;
+    }
+    .modal-head .mname {
+      color:#fff; font-size:1.02rem; font-weight:600;
+      letter-spacing:.005em;
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .modal-head .mmeta {
+      color:var(--muted); font-size:.66rem;
+      font-family:ui-monospace,monospace; letter-spacing:.02em;
+    }
+    .modal-head .mmeta b { color:var(--ink); font-weight:600; }
+    .modal-head .mmeta .sep { color:var(--dim); margin:0 .35rem; }
+    .modal-head .mhead-actions {
+      display:flex; gap:.35rem; flex-shrink:0; align-items:center;
+    }
+    .modal-head .mclose {
+      background:transparent; color:var(--ink);
+      border:1px solid var(--border); padding:.34rem .75rem; border-radius:3px;
+      cursor:pointer; font-weight:600; font-size:.72rem;
+      letter-spacing:.02em;
+      transition: border-color .12s, color .12s, background .12s;
+    }
+    .modal-head .mclose:hover { border-color:var(--info); color:#fff; }
+    .modal-head .mclose.action-primary {
+      background:var(--accent); color:#0a0e16; border-color:var(--accent);
+      font-weight:700;
+    }
+    .modal-head .mclose.action-primary:hover { filter:brightness(1.08); color:#0a0e16; }
+    .modal-head .mclose.action-tg {
+      background:transparent; color:#5fb6ff; border-color:#1a4a73;
+    }
+    .modal-head .mclose.action-tg:hover { background:#1a4a73; color:#fff; }
+    .modal-head .mclose.action-close { color:var(--muted); }
+    .modal-head .mclose.action-close:hover { border-color:var(--sell); color:var(--sell); }
 
     .modal-body {
       flex:1; overflow:auto; padding:.6rem .9rem;
@@ -572,35 +739,75 @@
     }
 
     .modal-metrics {
-      display:grid; grid-template-columns: repeat(8, 1fr); gap:.35rem;
-      margin-bottom:.5rem;
+      display:flex; flex-direction:column; gap:.45rem;
+      margin-bottom:.6rem;
     }
+    .mm-row {
+      display:grid; gap:.4rem;
+    }
+    .mm-row.primary   { grid-template-columns: repeat(6, 1fr); }
+    .mm-row.secondary { grid-template-columns: repeat(10, 1fr); }
     @media (max-width: 1200px) {
-      .modal-metrics { grid-template-columns: repeat(4, 1fr); }
+      .mm-row.primary   { grid-template-columns: repeat(3, 1fr); }
+      .mm-row.secondary { grid-template-columns: repeat(5, 1fr); }
     }
     .mm-cell {
       background:var(--bg); border:1px solid var(--border); border-radius:3px;
-      padding:.35rem .5rem;
+      padding:.4rem .55rem;
     }
-    .mm-cell .lbl { font-size:.6rem; color:var(--muted); text-transform:uppercase;
-      letter-spacing:.04em; margin-bottom:.1rem; }
-    .mm-cell .val { font-family:ui-monospace,monospace; font-size:.95rem;
-      font-weight:700; }
+    .mm-cell .lbl {
+      font-size:.58rem; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.05em;
+      margin-bottom:.18rem; font-weight:600;
+    }
+    .mm-cell .val {
+      font-family:ui-monospace,monospace; font-size:.92rem;
+      font-weight:700; color:var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .mm-cell.primary {
+      padding:.55rem .7rem;
+      background: linear-gradient(180deg, var(--panel2), var(--bg));
+      border-color:#334155;
+    }
+    .mm-cell.primary .lbl { color:var(--ink); font-size:.6rem; }
+    .mm-cell.primary .val { font-size:1.15rem; letter-spacing:.005em; }
+    .mm-cell.secondary {
+      background:transparent; border-color:var(--border);
+      padding:.32rem .5rem;
+    }
+    .mm-cell.secondary .lbl { font-size:.55rem; }
+    .mm-cell.secondary .val { font-size:.78rem; font-weight:600; color:var(--muted); }
+    .mm-cell.secondary .val.pos { color:var(--buy); opacity:.85; }
+    .mm-cell.secondary .val.neg { color:var(--sell); opacity:.85; }
     .mm-cell .val.pos { color:var(--buy); } .mm-cell .val.neg { color:var(--sell); }
 
     .chart-wrap { background:var(--bg); border:1px solid var(--border);
       border-radius:3px; }
 
-    .tf-bar {
-      display:flex; gap:2px; padding:.25rem .6rem;
-      background:var(--panel2); border-bottom:1px solid var(--border);
-      align-items:center; flex-wrap:wrap;
+    /* Unified chart toolbar — tf + src + markers visually one band */
+    .tf-bar, .src-bar, .marker-bar {
+      padding:.3rem .65rem;
+      background:var(--panel2);
+      border-bottom:1px solid var(--border);
     }
-    .marker-bar { padding:.25rem .6rem; }
-    .src-bar    { padding:.25rem .6rem; }
+    .tf-bar {
+      display:flex; gap:.25rem; align-items:center; flex-wrap:wrap;
+    }
+    /* Adjacent bars share visual band — remove redundant top border */
+    .tf-bar + .src-bar,
+    .tf-bar + .marker-bar,
+    .src-bar + .marker-bar {
+      border-top:none;
+    }
+    .tf-bar .tf-group {
+      display:flex; gap:2px; align-items:center;
+      padding-right:.65rem; margin-right:.4rem;
+      border-right:1px solid var(--border);
+    }
     .tf-bar .tf-btn {
       background:var(--bg); color:var(--muted); border:1px solid var(--border);
-      padding:.2rem .55rem; cursor:pointer; font-size:.65rem;
+      padding:.22rem .6rem; cursor:pointer; font-size:.65rem;
       font-family:ui-monospace,monospace; text-transform:uppercase;
       letter-spacing:.04em; border-radius:2px;
     }
@@ -664,38 +871,81 @@
     }
     .src-bar .mk-meta { margin-left:auto; color:var(--defer); font-style:italic; }
 
-    /* selected-trade banner */
+    /* selected-trade inspector — structured card */
     .selected-banner {
-      display:none; padding:.45rem .7rem; gap:.7rem;
-      background:var(--panel); border-bottom:2px solid var(--accent);
-      font-family:ui-monospace,monospace; font-size:.72rem;
-      align-items:center; flex-wrap:wrap;
-    }
-    .selected-banner.show { display:flex; }
-    .selected-banner .sb-chip {
-      padding:.2rem .55rem; border-radius:3px;
-      font-size:.7rem; font-weight:700; text-transform:uppercase;
-    }
-    .selected-banner .sb-chip.buy  { background:var(--info); color:#0a0e16; }
-    .selected-banner .sb-chip.sell { background:var(--sell); color:white; }
-    .selected-banner .sb-item { color:var(--ink); font-size:.7rem; }
-    .selected-banner .sb-item b { font-size:.6rem; text-transform:uppercase;
-      letter-spacing:.05em; margin-right:.25rem; }
-    .selected-banner .sb-item.pos { color:var(--buy); font-weight:700; }
-    .selected-banner .sb-item.neg { color:var(--sell); font-weight:700; }
-    .selected-banner .sb-clear {
-      margin-left:auto; background:var(--panel2); color:var(--muted);
-      border:1px solid var(--border); padding:.2rem .55rem; border-radius:3px;
-      cursor:pointer; font-size:.6rem; font-family:ui-monospace,monospace;
-    }
-    .selected-banner .sb-clear:hover { color:var(--ink); border-color:var(--sell); }
-
-    .chart-hint {
-      padding:.3rem .6rem; font-size:.6rem; color:var(--muted);
-      background:rgba(96,165,250,.06); border-bottom:1px solid var(--border);
+      display:none;
+      padding:.55rem .8rem .6rem;
+      background: linear-gradient(180deg, var(--panel2), var(--panel));
+      border-bottom:1px solid var(--accent);
+      box-shadow: inset 3px 0 0 var(--accent);
       font-family:ui-monospace,monospace;
     }
-    .chart-hint b { color:var(--info); }
+    .selected-banner.show { display:block; }
+
+    .sb-header {
+      display:flex; align-items:center; gap:.55rem;
+      margin-bottom:.45rem;
+      padding-bottom:.4rem;
+      border-bottom:1px dashed var(--border);
+    }
+    .sb-header .sb-chip {
+      padding:.2rem .55rem; border-radius:3px;
+      font-size:.62rem; font-weight:700; letter-spacing:.05em;
+      text-transform:uppercase;
+    }
+    .sb-header .sb-chip.buy  { background:var(--info); color:#0a0e16; }
+    .sb-header .sb-chip.sell { background:var(--sell); color:#fff; }
+    .sb-header .sb-trade-id {
+      font-size:.78rem; font-weight:700; color:#fff;
+    }
+    .sb-header .sb-leg {
+      color:var(--muted); font-size:.7rem; letter-spacing:.02em;
+    }
+    .sb-header .sb-outcome {
+      margin-left:.2rem; padding:.1rem .45rem;
+      font-size:.58rem; letter-spacing:.06em; font-weight:700;
+      border-radius:2px; text-transform:uppercase;
+      background:var(--bg); color:var(--accent); border:1px solid var(--accent);
+    }
+    .sb-header .sb-pnl {
+      margin-left:auto; font-weight:700; font-size:.85rem;
+    }
+    .sb-header .sb-pnl.pos { color:var(--buy); }
+    .sb-header .sb-pnl.neg { color:var(--sell); }
+    .sb-header .sb-clear {
+      background:transparent; color:var(--muted);
+      border:1px solid var(--border); padding:.22rem .55rem; border-radius:3px;
+      cursor:pointer; font-size:.6rem; font-family:ui-monospace,monospace;
+    }
+    .sb-header .sb-clear:hover { color:#fff; border-color:var(--sell); }
+
+    .sb-grid {
+      display:grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap:.35rem .85rem;
+    }
+    .sb-cell { display:flex; flex-direction:column; gap:.1rem; min-width:0; }
+    .sb-cell .lbl {
+      font-size:.55rem; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.06em; font-weight:600;
+    }
+    .sb-cell .val {
+      font-size:.78rem; color:var(--ink); font-weight:700;
+      font-variant-numeric: tabular-nums; white-space:nowrap;
+    }
+    .sb-cell .val.pos { color:var(--buy); }
+    .sb-cell .val.neg { color:var(--sell); }
+    .sb-cell .val.muted { color:var(--muted); font-weight:600; }
+    .sb-cell .sub {
+      font-size:.58rem; color:var(--dim); margin-top:.05rem;
+    }
+
+    .chart-hint {
+      padding:.28rem .7rem; font-size:.58rem; color:var(--dim);
+      background:transparent; border-bottom:1px solid var(--border);
+      font-family:ui-monospace,monospace; letter-spacing:.02em;
+    }
+    .chart-hint b { color:var(--muted); font-weight:600; }
 
     /* trade R/R rectangle overlay (TradingView-style) */
     .trade-overlay {
@@ -789,12 +1039,48 @@
     .trade-tooltip .tt-total.neg { color:var(--sell); }
     .chart-wrap { position:relative; }
     .trade-tooltip { width:300px; }
-    .chart-head { padding:.3rem .6rem; font-size:.65rem;
-      text-transform:uppercase; letter-spacing:.05em; color:var(--muted);
+    .chart-head { padding:.4rem .7rem; font-size:.66rem;
+      text-transform:uppercase; letter-spacing:.06em; color:var(--muted);
       border-bottom:1px solid var(--border); display:flex;
-      justify-content:space-between; align-items:center; }
-    .chart-head .legend { display:flex; gap:.6rem; font-family:ui-monospace,monospace; }
+      justify-content:space-between; align-items:center;
+      gap:.6rem; flex-wrap:wrap;
+      background:var(--panel);
+    }
+    .chart-head > div:first-child { font-weight:600; color:var(--ink); }
+    .chart-head .legend { display:flex; gap:.6rem;
+      font-family:ui-monospace,monospace; font-size:.6rem; color:var(--muted);
+      text-transform:none; letter-spacing:.02em;
+    }
     .chart-head .legend span::before { content:"■"; margin-right:.2rem; }
+    .chart-head .chart-view-controls {
+      display:flex; gap:.3rem;
+    }
+    .chart-head .chart-view-btn {
+      background:var(--bg); color:var(--ink);
+      border:1px solid var(--border);
+      padding:.22rem .55rem; border-radius:3px; cursor:pointer;
+      font-size:.6rem; font-family:ui-monospace,monospace;
+      letter-spacing:.04em; font-weight:600;
+      text-transform:uppercase;
+      transition: border-color .12s, color .12s, background .12s;
+    }
+    .chart-head .chart-view-btn:hover:not(:disabled) {
+      border-color:var(--info); color:#fff;
+    }
+    .chart-head .chart-view-btn:disabled,
+    .chart-head .chart-view-btn.disabled {
+      opacity:.4; cursor:not-allowed;
+    }
+    .chart-head #gapBadge {
+      display:inline-flex; align-items:center; gap:.25rem;
+      margin-left:.45rem; padding:.1rem .45rem;
+      background: rgba(245,158,11,.15) !important;
+      color: var(--warn) !important;
+      border:1px solid var(--warn);
+      border-radius:3px;
+      font-size:.6rem !important; font-weight:600 !important;
+      cursor:help;
+    }
     .legend .lg-candle { color:var(--ink); }
     .legend .lg-eq     { color:var(--accent); }
     .legend .lg-pos    { color:var(--info); }
@@ -805,40 +1091,55 @@
 
     /* monthly heatmap */
     .month-grid {
-      display:grid; grid-template-columns: repeat(6, 1fr); gap:2px;
-      font-family:ui-monospace,monospace; font-size:.65rem;
+      display:grid; grid-template-columns: repeat(6, 1fr); gap:3px;
+      font-family:ui-monospace,monospace; font-size:.66rem;
     }
     .month-cell {
-      background:var(--bg); padding:.3rem .25rem; border-radius:2px;
+      background:var(--bg); padding:.35rem .25rem; border-radius:3px;
       display:flex; flex-direction:column; align-items:center;
-      border:1px solid var(--border);
+      border:1px solid var(--border); gap:.1rem;
+      transition: transform .08s;
     }
-    .month-cell .m { color:var(--muted); font-size:.55rem;
-      text-transform:uppercase; letter-spacing:.04em; }
-    .month-cell .r { font-weight:700; margin-top:.1rem; }
-    .month-cell.pos { background:rgba(52,211,153,.15); border-color:var(--buy); }
-    .month-cell.neg { background:rgba(248,113,113,.15); border-color:var(--sell); }
+    .month-cell:hover { transform:translateY(-1px); border-color:var(--info); }
+    .month-cell .m {
+      color:var(--muted); font-size:.55rem;
+      text-transform:uppercase; letter-spacing:.06em; font-weight:600;
+    }
+    .month-cell .r {
+      font-weight:700; font-variant-numeric: tabular-nums;
+      letter-spacing:.005em;
+    }
+    .month-cell.pos { background:rgba(52,211,153,.12); border-color:rgba(52,211,153,.5); }
+    .month-cell.neg { background:rgba(248,113,113,.12); border-color:rgba(248,113,113,.5); }
     .month-cell .r.pos { color:var(--buy); }
     .month-cell .r.neg { color:var(--sell); }
 
     /* trade table extras */
     .trade-toolbar {
-      display:flex; gap:.5rem; align-items:center; padding:.4rem .6rem;
+      display:flex; gap:.55rem; align-items:center; padding:.45rem .65rem;
       background:var(--panel2); border-bottom:1px solid var(--border);
       font-size:.7rem; flex-wrap:wrap;
+    }
+    .trade-toolbar > span {
+      font-size:.58rem; text-transform:uppercase; letter-spacing:.06em;
+      color:var(--muted); font-weight:600;
     }
     .trade-toolbar .filter-btns { display:flex; gap:.2rem; }
     .trade-toolbar button {
       background:var(--bg); color:var(--ink); border:1px solid var(--border);
-      padding:.2rem .5rem; border-radius:2px; cursor:pointer;
+      padding:.25rem .6rem; border-radius:3px; cursor:pointer;
       font-size:.65rem; font-family:ui-monospace,monospace;
+      letter-spacing:.02em;
     }
     .trade-toolbar button.active { background:var(--accent); color:#0a0e16;
       border-color:var(--accent); font-weight:700; }
-    .trade-toolbar button:hover:not(.active) { border-color:var(--info); }
+    .trade-toolbar button:hover:not(.active) { border-color:var(--info); color:#fff; }
     .trade-toolbar .spacer { flex:1; }
-    .trade-toolbar .csv-btn { background:var(--buy); color:#0a0e16;
-      font-weight:700; border-color:var(--buy); }
+    .trade-toolbar .csv-btn {
+      background:transparent; color:var(--buy);
+      font-weight:700; border-color:var(--buy);
+    }
+    .trade-toolbar .csv-btn:hover { background:var(--buy); color:#0a0e16; }
     .trade-list-wrap th.sortable { cursor:pointer; user-select:none; }
     .trade-list-wrap th.sortable:hover { color:var(--ink); }
     .trade-list-wrap th .sort-mark { color:var(--accent); margin-left:.2rem; }
@@ -854,23 +1155,60 @@
     .mfe-mae-bar > span.mae { background:var(--sell); }
 
     .panel-title {
-      font-size:.6rem; text-transform:uppercase; letter-spacing:.05em;
-      color:var(--muted); margin:.4rem 0 .25rem;
+      font-size:.6rem; text-transform:uppercase; letter-spacing:.07em;
+      color:var(--ink); margin:.6rem 0 .35rem;
+      padding-bottom:.2rem;
+      border-bottom:1px solid var(--border);
+      font-weight:700;
     }
 
     .trade-pane {
       display:flex; flex-direction:column; gap:.4rem; min-height:0;
     }
     .trade-summary {
-      display:grid; grid-template-columns: repeat(2, 1fr); gap:.3rem;
+      display:flex; flex-direction:column; gap:.55rem;
       font-size:.7rem; font-family:ui-monospace,monospace;
     }
-    .trade-summary .lbl { color:var(--muted); font-size:.6rem;
-      text-transform:uppercase; }
-    .trade-summary .val { color:var(--ink); font-weight:700; }
-    .trade-summary .val.pos { color:var(--buy); }
-    .trade-summary .val.neg { color:var(--sell); }
-    .trade-summary > div {
+    .ts-group { display:flex; flex-direction:column; gap:.25rem; }
+    .ts-group-title {
+      font-size:.55rem; color:var(--muted); font-weight:700;
+      text-transform:uppercase; letter-spacing:.07em;
+      padding-bottom:.18rem; border-bottom:1px solid var(--border);
+    }
+    .ts-row { display:grid; grid-template-columns: repeat(2, 1fr); gap:.25rem; }
+    .ts-row > div {
+      background:var(--bg); border:1px solid var(--border);
+      padding:.32rem .45rem; border-radius:3px;
+      display:flex; flex-direction:column; gap:.1rem;
+    }
+    .ts-row .lbl, .trade-summary .lbl {
+      color:var(--muted); font-size:.55rem;
+      text-transform:uppercase; letter-spacing:.05em; font-weight:600;
+    }
+    .ts-row .val, .trade-summary .val {
+      color:var(--ink); font-weight:700; font-variant-numeric: tabular-nums;
+      font-size:.78rem;
+    }
+    .ts-row .val.pos, .trade-summary .val.pos { color:var(--buy); }
+    .ts-row .val.neg, .trade-summary .val.neg { color:var(--sell); }
+    .ts-full {
+      grid-column: 1 / -1;
+      background:var(--bg); border:1px solid var(--border);
+      padding:.4rem .5rem; border-radius:3px;
+    }
+    .ts-full .lbl {
+      color:var(--muted); font-size:.55rem;
+      text-transform:uppercase; letter-spacing:.05em; font-weight:600;
+    }
+    .ts-full .val { color:var(--ink); font-weight:700; font-size:.85rem;
+      font-variant-numeric: tabular-nums; }
+    .ts-full .val.pos { color:var(--buy); }
+    .ts-full .val.neg { color:var(--sell); }
+    .ts-full .val .sub {
+      color:var(--muted); font-size:.6rem; font-weight:400; margin-left:.35rem;
+    }
+    /* legacy default cell — kept for empty-trades fallback markup */
+    .trade-summary > div:not(.ts-group):not(.ts-full) {
       background:var(--bg); border:1px solid var(--border); padding:.3rem .45rem;
       border-radius:3px;
     }
@@ -880,11 +1218,16 @@
       border-radius:3px; overflow:auto; max-height:340px;
     }
     .trade-list-wrap .tl-head {
-      padding:.35rem .6rem; font-size:.65rem;
-      text-transform:uppercase; letter-spacing:.05em; color:var(--muted);
+      padding:.45rem .7rem; font-size:.65rem;
+      text-transform:uppercase; letter-spacing:.06em; color:var(--muted);
       border-bottom:1px solid var(--border); background:var(--panel2);
       display:flex; justify-content:space-between; align-items:center;
-      position:sticky; top:0; z-index:2;
+      position:sticky; top:0; z-index:2; font-weight:600;
+    }
+    .trade-list-wrap .tl-head > div:first-child { color:var(--ink); }
+    .trade-list-wrap .tl-head > div:last-child {
+      text-transform:none; letter-spacing:.02em; font-weight:400;
+      color:var(--dim);
     }
     .trade-list-wrap .tl-head .tl-count { color:var(--accent);
       font-family:ui-monospace,monospace; font-weight:700; }
@@ -925,8 +1268,21 @@
     .trade-list-wrap td.num.neg { color:var(--sell); }
     .trade-loading { padding:1.2rem; color:var(--muted); text-align:center;
       font-style:italic; }
-    .modal-note { font-size:.7rem; color:var(--defer); font-style:italic;
-      padding:.4rem .9rem; background:var(--bg); border-top:1px solid var(--border); }
+    .modal-note {
+      font-size:.72rem; color:var(--defer);
+      padding:.5rem 1rem;
+      background: rgba(167,139,250,.06);
+      border-top:1px solid rgba(167,139,250,.25);
+      border-bottom:1px solid var(--border);
+      font-family:ui-monospace,monospace; letter-spacing:.01em;
+      display:flex; align-items:center; gap:.5rem;
+    }
+    .modal-note::before {
+      content:"NOTE"; font-size:.55rem; font-weight:700;
+      letter-spacing:.08em; padding:.1rem .4rem;
+      background:var(--defer); color:#0a0e16; border-radius:2px;
+      flex-shrink:0;
+    }
 
     /* responsive: stack columns on narrow screens */
     @media (max-width: 1000px) {
@@ -947,22 +1303,28 @@
 </header>
 
 <div class="controls">
-  <label>instrument</label>
-  <select id="instrument">
-    <option value="ES" selected>ES (S&P 500)</option>
-  </select>
-  <label>lookback (days)</label>
-  <input id="lookback" type="number" min="60" max="3650" value="365" style="width:75px;">
-  <label>filter</label>
-  <input id="search" type="text" placeholder="search name or id…" style="width:160px;">
-  <button id="runSelected" class="ghost">▶ Run selected</button>
-  <button id="runAll">▶▶ Run All &amp; Rank</button>
-  <button id="compareSelected" class="ghost">⚖ Compare</button>
-  <button id="clearSelected" class="ghost">clear</button>
-  <button id="clearResults" class="ghost">clear results</button>
-  <span style="color:var(--muted); font-size:.65rem; margin-left:auto;">
-    selected: <b id="selCount" style="color:var(--accent);">0</b>
-  </span>
+  <div class="ctl-group ctl-context">
+    <label>Instrument</label>
+    <select id="instrument">
+      <option value="ES" selected>ES (S&P 500)</option>
+    </select>
+    <label>Lookback</label>
+    <input id="lookback" type="number" min="60" max="3650" value="365" style="width:72px;" title="Lookback (days)">
+  </div>
+
+  <div class="ctl-group ctl-filter">
+    <label>Search</label>
+    <input id="search" type="text" placeholder="name or id…" style="width:180px;">
+  </div>
+
+  <div class="ctl-group ctl-actions">
+    <span class="sel-count">Selected <b id="selCount">0</b></span>
+    <button id="clearSelected" class="quiet" title="Clear current selection">Clear Selection</button>
+    <button id="clearResults" class="quiet" title="Clear backtest results">Clear Results</button>
+    <button id="compareSelected" title="Compare selected strategies side-by-side">Compare</button>
+    <button id="runSelected" title="Run backtests for selected strategies">Run Selected</button>
+    <button id="runAll" class="primary" title="Run all runnable strategies and rank by Sharpe">Run All &amp; Rank</button>
+  </div>
 </div>
 
 <section class="lb-panel" id="leaderboard"></section>
@@ -981,15 +1343,20 @@
 <div class="modal-overlay" id="modal" onclick="if(event.target===this) closeModal()">
   <div class="modal">
     <div class="modal-head">
-      <div class="mid" id="mId">—</div>
-      <div class="mname" id="mName">—</div>
-      <div class="mmeta" id="mMeta">—</div>
-      <button class="mclose" id="mInspectBtn"
-              style="background:var(--accent); color:#0a0e16; border-color:var(--accent); margin-right:.3rem;"
-              onclick="toggleInspectMode()" title="Maximize chart for trade inspection (i)">🔍 Inspect</button>
-      <button class="mclose" style="background:#0088cc; color:white; border-color:#0088cc; margin-right:.3rem;"
-              onclick="sendTelegramFromModal()">📨 Telegram</button>
-      <button class="mclose" onclick="closeModal()">close ✕</button>
+      <div class="mtitle-wrap">
+        <div class="mtitle-row">
+          <span class="mid" id="mId">—</span>
+          <span class="mname" id="mName">—</span>
+        </div>
+        <div class="mmeta" id="mMeta">—</div>
+      </div>
+      <div class="mhead-actions">
+        <button class="mclose action-primary" id="mInspectBtn"
+                onclick="toggleInspectMode()" title="Maximize chart for trade inspection (i)">Inspect</button>
+        <button class="mclose action-tg"
+                onclick="sendTelegramFromModal()" title="Send latest signal via Telegram">Telegram</button>
+        <button class="mclose action-close" onclick="closeModal()" title="Close (Esc)">Close ✕</button>
+      </div>
     </div>
     <div id="mNote" class="modal-note" style="display:none;"></div>
     <div class="modal-body" id="mBody">
@@ -1000,6 +1367,15 @@
             <div class="chart-head">
               <div>Price + Trade Markers
                 <span id="chartTfLabel" style="color:var(--accent);">(ES · 1d · NY)</span></div>
+              <div class="chart-view-controls">
+                <button id="chartFitBtn" class="chart-view-btn"
+                        onclick="focusSelectedTrade()"
+                        title="Center chart on the currently selected trade"
+                        disabled>Fit Selected</button>
+                <button id="chartResetBtn" class="chart-view-btn"
+                        onclick="resetChartView()"
+                        title="Reset chart to full range">Reset View</button>
+              </div>
               <div class="legend">
                 <span class="lg-candle">candles</span>
                 <span class="lg-pos">▲ long</span>
@@ -1014,8 +1390,7 @@
               <span class="mk-meta" id="srcHint"></span>
             </div>
             <div class="chart-hint">
-              💡 <b>Click any ▲ LONG / ▼ SHORT arrow</b> on the chart to see
-              entry · stop-loss · take-profit · exit price lines.
+              <b>Tip:</b> click any ▲ long / ▼ short marker to overlay entry · stop · target · exit.
             </div>
             <div class="marker-bar" id="markerBar">
               <span class="mk-label">markers</span>
@@ -1074,20 +1449,20 @@
       <div class="trade-list-wrap">
         <div class="tl-head">
           <div>Trade Log <span class="tl-count" id="mTradeCount">—</span></div>
-          <div style="font-size:.6rem;">click column header to sort · click ⬇ CSV to export</div>
+          <div style="font-size:.6rem;">Click column header to sort · click Export CSV to download</div>
         </div>
         <div class="trade-toolbar">
-          <span style="color:var(--muted);">filter:</span>
+          <span style="color:var(--muted);">Filter</span>
           <div class="filter-btns" id="mFilterBtns">
-            <button data-f="all"   class="active">all</button>
-            <button data-f="long">long</button>
-            <button data-f="short">short</button>
-            <button data-f="win">wins</button>
-            <button data-f="loss">losses</button>
+            <button data-f="all"   class="active">All</button>
+            <button data-f="long">Long</button>
+            <button data-f="short">Short</button>
+            <button data-f="win">Wins</button>
+            <button data-f="loss">Losses</button>
           </div>
           <span class="spacer"></span>
           <span id="mFilterCount" style="color:var(--muted);">— trades</span>
-          <button class="csv-btn" id="mCsvBtn">⬇ CSV</button>
+          <button class="csv-btn" id="mCsvBtn">Export CSV</button>
         </div>
         <table id="mTradeTable">
           <thead><tr>
@@ -1143,6 +1518,12 @@ let lbSortKey = "sharpe";
 let cardSort = "default";  // default | sharpe | return | winrate | name
 let viewMode = "grid";     // grid | list
 let perfFilter = "all";    // all | profitable | sh1 | wr50
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 
 function el(tag, attrs = {}, ...children) {
   const n = document.createElement(tag);
@@ -1268,25 +1649,43 @@ function renderQuickStats() {
   const totalTrades = rows.reduce((s, r) => s + (r.data.n_trades || 0), 0);
 
   const wrap = el("div", { class: "quickstats" });
-  const cells = [
-    ["ran",            rows.length + " strategies",           ""],
-    ["profitable",     `${profitable}/${rows.length}`,
-                       profitable * 2 >= rows.length ? "pos" : "neg"],
-    ["best sharpe",    rows[0] && bestId + " " +
-                       Math.max(...sh).toFixed(2),            "pos"],
-    ["worst sharpe",   worstId + " " + Math.min(...sh).toFixed(2), "neg"],
-    ["best return",    "+" + bestRet.toFixed(1) + "%",        "pos"],
-    ["avg return",     (avgRet >= 0 ? "+" : "") + avgRet.toFixed(1) + "%",
-                       avgRet >= 0 ? "pos" : "neg"],
-    ["worst DD",       worstDD.toFixed(1) + "%",              "neg"],
-    ["avg win rate",   avgWr.toFixed(0) + "%",                avgWr >= 50 ? "pos" : "neg"],
-    ["total trades",   String(totalTrades),                    ""],
+  wrap.appendChild(el("div", { class: "qs-title" }, "Run Summary"));
+
+  const groups = [
+    // Counts group
+    [
+      ["Ran",        rows.length + " strategies",           ""],
+      ["Profitable", `${profitable} / ${rows.length}`,
+                     profitable * 2 >= rows.length ? "pos" : "neg"],
+      ["Total Trades", String(totalTrades),                  ""],
+    ],
+    // Sharpe group
+    [
+      ["Best Sharpe",  bestId + " " + Math.max(...sh).toFixed(2),  "pos"],
+      ["Worst Sharpe", worstId + " " + Math.min(...sh).toFixed(2), "neg"],
+    ],
+    // Returns group
+    [
+      ["Best Return", "+" + bestRet.toFixed(1) + "%",        "pos"],
+      ["Avg Return",  (avgRet >= 0 ? "+" : "") + avgRet.toFixed(1) + "%",
+                      avgRet >= 0 ? "pos" : "neg"],
+    ],
+    // Risk group
+    [
+      ["Worst DD",     worstDD.toFixed(1) + "%",             "neg"],
+      ["Avg Win Rate", avgWr.toFixed(0) + "%",               avgWr >= 50 ? "pos" : "neg"],
+    ],
   ];
-  for (const [l, v, c] of cells) {
-    const cell = el("div", { class: "qs-cell" });
-    cell.appendChild(el("div", { class: "lbl" }, l));
-    cell.appendChild(el("div", { class: "val " + (c || "") }, v));
-    wrap.appendChild(cell);
+
+  for (const grp of groups) {
+    const g = el("div", { class: "qs-group" });
+    for (const [l, v, c] of grp) {
+      const cell = el("div", { class: "qs-cell" });
+      cell.appendChild(el("div", { class: "lbl" }, l));
+      cell.appendChild(el("div", { class: "val " + (c || "") }, v));
+      g.appendChild(cell);
+    }
+    wrap.appendChild(g);
   }
   return wrap;
 }
@@ -1533,6 +1932,7 @@ function renderCard(u) {
 
   const cb = el("input", {
     class: "card-check", type: "checkbox",
+    title: "Select for batch run",
     onclick: (e) => e.stopPropagation(),
     onchange: (e) => {
       if (e.target.checked) selected.add(u.id); else selected.delete(u.id);
@@ -1542,29 +1942,33 @@ function renderCard(u) {
   });
   cb.checked = selected.has(u.id);
 
+  const sb = STATUS_BADGE[u.status] || STATUS_BADGE.stub;
   const head = el("div", { class: "card-head" },
-    el("div", { class: "card-id" }, u.id),
-    el("div", { class: "card-name" }, u.name),
     cb,
+    el("div", { class: "card-id" }, u.id),
+    el("div", { class: "card-name", title: u.name }, u.name),
+    el("span", { class: "badge in-head " + sb.cls }, sb.label),
   );
 
+  // Compact meta line: "Family · T{tier} · {horizon} [· overlay]"
+  const familyLabel = u.family.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
   const meta = el("div", { class: "card-meta" });
-  meta.appendChild(el("span", { class: "pill " + (HORIZON_CLASS[u.horizon] || "") },
-                       u.horizon));
-  meta.appendChild(el("span", { class: "pill tier" }, "T" + u.tier));
-  const sb = STATUS_BADGE[u.status] || STATUS_BADGE.stub;
-  meta.appendChild(el("span", { class: "badge " + sb.cls }, sb.label));
+  meta.appendChild(el("span", { class: "family" }, familyLabel));
+  meta.appendChild(el("span", { class: "sep" }, "·"));
+  meta.appendChild(el("span", { class: "tier" }, "T" + u.tier));
+  meta.appendChild(el("span", { class: "sep" }, "·"));
+  meta.appendChild(el("span", { class: "horizon " + (HORIZON_CLASS[u.horizon] || "") }, u.horizon));
   if (u.is_overlay) {
-    meta.appendChild(el("span", { class: "badge b-overlay" }, "overlay"));
+    meta.appendChild(el("span", { class: "sep" }, "·"));
+    meta.appendChild(el("span", {
+      class: "overlay",
+      title: "Overlay of: " + u.overlay_of.join(", "),
+    }, "overlay"));
   }
 
   card.appendChild(head);
   card.appendChild(meta);
   card.appendChild(el("div", { class: "card-desc" }, u.description));
-  if (u.is_overlay) {
-    card.appendChild(el("div", { class: "card-overlay" },
-                        "overlays: " + u.overlay_of.join(", ")));
-  }
   if (u.note) {
     card.appendChild(el("div", { class: "card-note" }, u.note));
   }
@@ -1599,27 +2003,32 @@ function renderCard(u) {
 
   const isOps = u.family === "ops";
   const isDef = u.status === "deferred";
-  const btnLabel = isDef ? "⚠ Deferred — Run Anyway"
+  const btnLabel = isDef ? "Run Anyway"
                   : isOps ? "Inspect Policy"
-                  : hasOk ? "▶ Re-run" : "▶ Backtest 1Y ES";
-  const btnCls = "btn-run" + (isDef ? " deferred" : isOps ? " ops" : "");
+                  : hasOk ? "Re-run" : "Backtest";
+  const btnCls = "btn-run" + (hasOk || isOps || isDef ? "" : " primary")
+                            + (isDef ? " deferred" : isOps ? " ops" : "");
 
   const actions = el("div", { class: "card-actions" },
     el("button", {
       class: btnCls,
+      title: isDef ? "Strategy deferred — run with caution"
+            : isOps ? "Operational policy unit"
+            : "Run backtest with current Instrument and Lookback",
       onclick: (e) => { e.stopPropagation(); runBacktest(u); },
     }, btnLabel),
     hasOk ? el("button", {
-      class: "btn-run",
-      style: "background:var(--accent); color:#0a0e16; flex:0 0 auto; padding:.3rem .6rem;",
+      class: "btn-run icon primary",
+      style: "background:var(--accent); border-color:var(--accent); color:#0a0e16;",
+      title: "Inspect performance and trade chart",
       onclick: (e) => { e.stopPropagation(); openDetail(u); },
-    }, "🔍 Detail") : null,
+    }, "Detail") : null,
     hasOk ? el("button", {
-      class: "btn-run",
-      style: "background:#0088cc; color:white; flex:0 0 auto; padding:.3rem .55rem;",
-      title: "send latest trade signal via Telegram",
+      class: "btn-run icon",
+      style: "color:#5fb6ff; border-color:#1a4a73;",
+      title: "Send latest trade signal via Telegram",
       onclick: (e) => { e.stopPropagation(); sendTelegramSignal(u.id); },
-    }, "📨 TG") : null,
+    }, "TG") : null,
   );
   card.appendChild(actions);
   return card;
@@ -1958,34 +2367,34 @@ function renderLeaderboard() {
   const hitRateCls = profitableCount * 2 >= rows.length ? "pos" : "neg";
   const summary = `
     <div class="lb-summary">
-      <div class="lb-stat gold">
-        <div class="lbl">🥇 Most Profitable</div>
-        <div class="val pos" style="color:var(--accent);">${bestUnit.id}</div>
+      <div class="lb-stat featured">
+        <div class="lbl">Top Strategy</div>
+        <div class="val">${bestUnit.id}</div>
         <div class="sub">${bestUnit.name}</div>
       </div>
       <div class="lb-stat">
         <div class="lbl">Best Total Return</div>
         <div class="val ${sign(best.total_return)}">${(best.total_return*100).toFixed(1)}%</div>
-        <div class="sub">sharpe ${best.sharpe.toFixed(2)} · maxDD ${(best.max_drawdown*100).toFixed(1)}%</div>
+        <div class="sub">Sharpe ${best.sharpe.toFixed(2)} · maxDD ${(best.max_drawdown*100).toFixed(1)}%</div>
       </div>
       <div class="lb-stat">
         <div class="lbl">Hit Rate</div>
         <div class="val ${hitRateCls}">${profitableCount}<span style="color:var(--muted); font-size:.7rem;"> / ${rows.length}</span>
           <span style="color:var(--muted); font-size:.65rem; margin-left:.3rem;">(${hitRate}%)</span></div>
-        <div class="sub" style="color:var(--muted);">strategies with positive return</div>
+        <div class="sub">positive-return strategies</div>
       </div>
       <div class="lb-stat">
         <div class="lbl">Sharpe — Winners vs Losers</div>
         <div class="val">
-          <span class="pos" style="color:var(--buy);">+${profSh.toFixed(2)}</span>
-          <span style="color:var(--muted); font-size:.7rem;"> · </span>
-          <span class="neg" style="color:var(--sell);">${losSh.toFixed(2)}</span>
+          <span style="color:var(--buy);">+${profSh.toFixed(2)}</span>
+          <span style="color:var(--dim); font-size:.7rem;"> · </span>
+          <span style="color:var(--sell);">${losSh.toFixed(2)}</span>
         </div>
-        <div class="sub" style="color:var(--muted);">median ${medianSh.toFixed(2)} · n=${rows.length}</div>
+        <div class="sub">median ${medianSh.toFixed(2)} · n=${rows.length}</div>
       </div>
-      <div class="lb-stat">
+      <div class="lb-stat muted">
         <div class="lbl">Window</div>
-        <div class="val" style="font-size:.75rem;">${best.start} → ${best.end}</div>
+        <div class="val">${best.start} → ${best.end}</div>
         <div class="sub">${best.bars} bars · ${best.instrument}</div>
       </div>
     </div>`;
@@ -1997,12 +2406,13 @@ function renderLeaderboard() {
     const retBarW = (Math.abs(d.total_return || 0) / maxAbsRet * 100).toFixed(0);
     const shBarW  = (Math.abs(d.sharpe || 0) / maxAbsSharpe * 100).toFixed(0);
     const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
+    const famLabel = u.family.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
     return `
-      <tr class="${cls}" data-id="${u.id}">
+      <tr class="${cls}" data-id="${u.id}" title="Click to inspect ${u.id}">
         <td class="rank">${medal}</td>
         <td class="id">${u.id}</td>
         <td class="name">${u.name}
-          <span class="fam-tag">T${u.tier}·${u.family.replace("_"," ")}</span></td>
+          <span class="fam-tag">T${u.tier} · ${famLabel}</span></td>
         <td class="num ${sign(d.total_return)}">
           <span class="lb-bar ${d.total_return < 0 ? "neg" : ""}"><span style="width:${retBarW}%"></span></span>
           ${retPct.toFixed(1)}%
@@ -2015,39 +2425,71 @@ function renderLeaderboard() {
         <td class="num">${(d.win_rate*100).toFixed(0)}%</td>
         <td class="num dim">${d.n_trades}</td>
         <td class="num dim">${(d.ann_vol*100).toFixed(1)}%</td>
+        <td class="inspect-hint">Inspect →</td>
       </tr>`;
   }).join("");
 
+  // Context line: ranked-by + instrument + window + counts
+  const sortLabel = {
+    sharpe: "Sharpe", total_return: "Total Return",
+    max_drawdown: "Max Drawdown", win_rate: "Win Rate",
+  }[lbSortKey] || "Sharpe";
+  const windowDays = best.bars || 0;
+  const skipCount = skipped.length;
+  const skipChip = skipCount > 0
+    ? `<span class="sep">·</span><span class="skip-toggle" id="lbSkipJump" title="Jump to skipped list">${skipCount} skipped</span>`
+    : "";
+
   const head = `
     <div class="lb-head">
-      <div class="lb-title">🏆 Leaderboard
-        <span class="count">${rows.length} ok · ${skipped.length} skipped</span></div>
+      <div class="lb-title-block">
+        <div class="lb-title">Leaderboard
+          <span class="count">${rows.length} ok · ${skipped.length} skipped</span></div>
+        <div class="lb-context">
+          Ranked by <b>${sortLabel}</b>
+          <span class="sep">·</span><b>${best.instrument || "—"}</b>
+          <span class="sep">·</span><b>${windowDays} bars</b>
+          <span class="sep">·</span><b>${rows.length}</b> completed
+          ${skipChip}
+        </div>
+      </div>
       <div class="lb-controls">
-        <label>sort by</label>
+        <label>Sort by</label>
         <select id="lbSort">
-          <option value="sharpe"${lbSortKey==="sharpe"?" selected":""}>sharpe</option>
-          <option value="total_return"${lbSortKey==="total_return"?" selected":""}>total return</option>
-          <option value="max_drawdown"${lbSortKey==="max_drawdown"?" selected":""}>max DD</option>
-          <option value="win_rate"${lbSortKey==="win_rate"?" selected":""}>win rate</option>
+          <option value="sharpe"${lbSortKey==="sharpe"?" selected":""}>Sharpe</option>
+          <option value="total_return"${lbSortKey==="total_return"?" selected":""}>Total Return</option>
+          <option value="max_drawdown"${lbSortKey==="max_drawdown"?" selected":""}>Max DD</option>
+          <option value="win_rate"${lbSortKey==="win_rate"?" selected":""}>Win Rate</option>
         </select>
-        <button class="lb-close" id="lbClose">close ✕</button>
+        <button class="lb-close" id="lbClose">Close ✕</button>
       </div>
     </div>`;
 
   const table = `
     <table class="lb-table">
       <thead><tr>
-        <th class="rank">#</th><th class="id">ID</th><th>name</th>
-        <th class="num">total return</th><th class="num">sharpe</th>
-        <th class="num">max DD</th><th class="num">win rate</th>
-        <th class="num">trades</th><th class="num">ann vol</th>
+        <th class="rank">#</th><th class="id">ID</th><th>Name</th>
+        <th class="num">Total Return</th><th class="num">Sharpe</th>
+        <th class="num">Max DD</th><th class="num">Win Rate</th>
+        <th class="num">Trades</th><th class="num">Ann Vol</th>
+        <th></th>
       </tr></thead>
       <tbody>${body}</tbody>
     </table>`;
 
   const skipMarkup = skipped.length ? `
-    <div class="lb-skipped">
-      <b>skipped:</b> ${skipped.map(r => r.unit.id + " (" + r.data.status + ")").join(" · ")}
+    <div class="lb-skipped" id="lbSkipped">
+      <details>
+        <summary><b>${skipped.length} skipped</b> · click to see reasons</summary>
+        <div class="skip-list">
+          ${skipped.map(r => `
+            <div class="skip-row">
+              <span class="skip-id">${r.unit.id}</span>
+              <span class="skip-status">${r.data.status}</span>
+              ${r.data.note ? `<span class="skip-note">— ${escapeHtml(r.data.note)}</span>` : ""}
+            </div>`).join("")}
+        </div>
+      </details>
     </div>` : "";
 
   wrap.innerHTML = `<div class="lb-wrap">${head}${summary}${table}${skipMarkup}</div>`;
@@ -2056,6 +2498,16 @@ function renderLeaderboard() {
     lbSortKey = e.target.value; renderLeaderboard();
   });
   document.getElementById("lbClose").addEventListener("click", closeLeaderboard);
+  const skipJump = document.getElementById("lbSkipJump");
+  if (skipJump) {
+    skipJump.addEventListener("click", () => {
+      const el = document.getElementById("lbSkipped");
+      if (!el) return;
+      const det = el.querySelector("details");
+      if (det) det.open = true;
+      el.scrollIntoView({ behavior:"smooth", block:"nearest" });
+    });
+  }
   wrap.querySelectorAll("tbody tr").forEach(tr => {
     tr.addEventListener("click", () => {
       const id = tr.getAttribute("data-id");
@@ -2137,6 +2589,10 @@ async function openDetail(unit) {
   document.getElementById("mTradeTable").querySelector("tbody").innerHTML =
     '<tr><td colspan="9" class="trade-loading">loading detail…</td></tr>';
   destroyCharts();
+  // Fresh modal open → drop any stale selected trade from a prior strategy.
+  _selectedTradeForOverlay = null;
+  const stb = document.getElementById("selectedTradeBanner");
+  if (stb) stb.classList.remove("show");
   document.getElementById("modal").classList.add("open");
 
   try {
@@ -2170,8 +2626,11 @@ function renderDetail(unit, d) {
   _tradeFilter = "all";
   _tradeSort = { k: "idx", dir: "asc" };
 
-  document.getElementById("mMeta").textContent =
-    `${d.start || "?"} → ${d.end || "?"}  ·  ${d.bars || 0} bars  ·  ${d.instrument || "—"}  ·  status: ${d.status}`;
+  document.getElementById("mMeta").innerHTML =
+    `<b>${escapeHtml(d.start || "?")} → ${escapeHtml(d.end || "?")}</b>` +
+    `<span class="sep">·</span><b>${(d.bars || 0)} bars</b>` +
+    `<span class="sep">·</span><b>${escapeHtml(d.instrument || "—")}</b>` +
+    `<span class="sep">·</span>status <b>${escapeHtml(d.status)}</b>`;
 
   if (d.note) {
     const n = document.getElementById("mNote");
@@ -2187,35 +2646,40 @@ function renderDetail(unit, d) {
     const recoveryTxt = d.recovery_days === -1 ? "—" :
                        d.recovery_days === 0 ? "n/a" : d.recovery_days + "d";
     const pfTxt = (d.profit_factor || 0) >= 99 ? "∞" : (d.profit_factor || 0).toFixed(2);
-    const cells = [
-      ["total return", (d.total_return*100).toFixed(2) + "%", sign(d.total_return)],
-      ["sharpe",       d.sharpe.toFixed(2), sign(d.sharpe)],
-      ["sortino",      (d.sortino||0).toFixed(2), sign(d.sortino)],
-      ["calmar",       (d.calmar||0).toFixed(2), sign(d.calmar)],
-      ["max DD",       (d.max_drawdown*100).toFixed(2) + "%", "neg"],
-      ["recovery",     recoveryTxt, ""],
-      ["ann vol",      (d.ann_vol*100).toFixed(2) + "%", ""],
-      ["profit factor", pfTxt,
-                       (d.profit_factor||0) >= 1 ? "pos" : "neg"],
-      ["n trades",     String(d.n_trades), ""],
-      ["win rate",     (d.win_rate*100).toFixed(1) + "%",
+
+    // Decision-critical: shown big, top row
+    const primary = [
+      ["Total Return", (d.total_return*100).toFixed(2) + "%", sign(d.total_return)],
+      ["Sharpe",       d.sharpe.toFixed(2),                   sign(d.sharpe)],
+      ["Max DD",       (d.max_drawdown*100).toFixed(2) + "%", "neg"],
+      ["Profit Factor", pfTxt,                                (d.profit_factor||0) >= 1 ? "pos" : "neg"],
+      ["N Trades",     String(d.n_trades),                    ""],
+      ["Win Rate",     (d.win_rate*100).toFixed(1) + "%",
                        d.win_rate >= 0.5 ? "pos" : "neg"],
-      ["expectancy",   (d.expectancy*100).toFixed(2) + "%",
-                       sign(d.expectancy)],
-      ["avg win",      (d.avg_win*100).toFixed(2) + "%", "pos"],
-      ["avg loss",     (d.avg_loss*100).toFixed(2) + "%", "neg"],
-      ["win streak",   String(d.max_win_streak||0), "pos"],
-      ["loss streak",  String(d.max_loss_streak||0), "neg"],
-      ["payoff",       (d.avg_loss && d.avg_loss<0)
-                          ? (d.avg_win/Math.abs(d.avg_loss)).toFixed(2) : "—",
-                       (d.avg_win > Math.abs(d.avg_loss||0)) ? "pos" : "neg"],
     ];
-    mm.innerHTML = cells.map(([l, v, c]) =>
-      `<div class="mm-cell"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`
-    ).join("");
+    // Supporting: shown quieter, second row
+    const secondary = [
+      ["Sortino",     (d.sortino||0).toFixed(2),              sign(d.sortino)],
+      ["Calmar",      (d.calmar||0).toFixed(2),               sign(d.calmar)],
+      ["Recovery",    recoveryTxt,                            ""],
+      ["Ann Vol",     (d.ann_vol*100).toFixed(2) + "%",       ""],
+      ["Expectancy",  (d.expectancy*100).toFixed(2) + "%",    sign(d.expectancy)],
+      ["Avg Win",     (d.avg_win*100).toFixed(2) + "%",       "pos"],
+      ["Avg Loss",    (d.avg_loss*100).toFixed(2) + "%",      "neg"],
+      ["Win Streak",  String(d.max_win_streak||0),            "pos"],
+      ["Loss Streak", String(d.max_loss_streak||0),           "neg"],
+      ["Payoff",      (d.avg_loss && d.avg_loss<0)
+                        ? (d.avg_win/Math.abs(d.avg_loss)).toFixed(2) : "—",
+                      (d.avg_win > Math.abs(d.avg_loss||0)) ? "pos" : "neg"],
+    ];
+    const renderRow = (cls, cells) =>
+      `<div class="mm-row ${cls}">` + cells.map(([l, v, c]) =>
+        `<div class="mm-cell ${cls}"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`
+      ).join("") + `</div>`;
+    mm.innerHTML = renderRow("primary", primary) + renderRow("secondary", secondary);
   } else {
-    mm.innerHTML = `<div class="mm-cell" style="grid-column:1/-1;">
-      <div class="lbl">status</div><div class="val">${d.status}</div></div>`;
+    mm.innerHTML = `<div class="mm-row primary"><div class="mm-cell primary" style="grid-column:1/-1;">
+      <div class="lbl">status</div><div class="val">${d.status}</div></div></div>`;
   }
 
   if (d.candles && d.candles.length) renderPriceChart(d);
@@ -2363,6 +2827,9 @@ function drawPriceChart(candles, intraday, trades) {
   // Fresh chart: clear any prior trade-focused autoscale override.
   try { cs.applyOptions({ autoscaleInfoProvider: undefined }); } catch (e) {}
 
+  // Refresh Fit button enabled-state on every redraw — chart instance changed.
+  _updateChartViewButtons();
+
   // Re-attach SVG overlay as last child so it sits above LWC's canvas layers.
   let svg = document.getElementById("tradeOverlay");
   if (!svg) {
@@ -2391,8 +2858,13 @@ function drawPriceChart(candles, intraday, trades) {
     window.addEventListener("resize", () => redrawTradeOverlay());
     _overlayResizeWired = true;
   }
-  // Re-render existing overlay if a trade is still selected (e.g. after TF switch).
-  redrawTradeOverlay();
+  // Re-apply decorations (price lines + banner + overlay) for the trade that
+  // was selected before this redraw — e.g. user switched timeframe or chart
+  // source. Single source of truth: _selectedTradeForOverlay.
+  if (!restoreSelectedTradeDecorations()) {
+    // No selection — still redraw overlay in case stale geometry was cached.
+    redrawTradeOverlay();
+  }
 }
 
 function _wireChartClick(chart, trades, candles, intraday) {
@@ -2952,28 +3424,46 @@ function renderTradeSection(d) {
       'multi-asset / portfolio strategy. See metrics tiles above for portfolio-level results.</td></tr>';
     return;
   }
-  const longs = trades.filter(t => t.direction === "long");
+  const longs  = trades.filter(t => t.direction === "long");
   const shorts = trades.filter(t => t.direction === "short");
-  const wins = trades.filter(t => t.return_pct > 0);
-  const bestT = trades.reduce((b, t) => (t.return_pct > (b?.return_pct ?? -Infinity) ? t : b), null);
+  const wins   = trades.filter(t => t.return_pct > 0);
+  const losses = trades.length - wins.length;
+  const bestT  = trades.reduce((b, t) => (t.return_pct > (b?.return_pct ?? -Infinity) ? t : b), null);
   const worstT = trades.reduce((b, t) => (t.return_pct < (b?.return_pct ?? Infinity) ? t : b), null);
   const avgBars = trades.reduce((s, t) => s + t.bars, 0) / trades.length;
-  const avgMfe = trades.reduce((s, t) => s + t.mfe_pct, 0) / trades.length;
-  const avgMae = trades.reduce((s, t) => s + t.mae_pct, 0) / trades.length;
-  const avgEff = trades.reduce((s, t) => s + (t.efficiency||0), 0) / trades.length;
+  const avgMfe  = trades.reduce((s, t) => s + t.mfe_pct, 0) / trades.length;
+  const avgMae  = trades.reduce((s, t) => s + t.mae_pct, 0) / trades.length;
+  const avgEff  = trades.reduce((s, t) => s + (t.efficiency||0), 0) / trades.length;
 
   sw.innerHTML = `
-    <div><div class="lbl">trades</div><div class="val">${trades.length}</div></div>
-    <div><div class="lbl">long / short</div><div class="val">${longs.length} / ${shorts.length}</div></div>
-    <div><div class="lbl">wins / losses</div><div class="val pos">${wins.length}</div></div>
-    <div><div class="lbl">avg hold</div><div class="val">${avgBars.toFixed(1)} bars</div></div>
-    <div><div class="lbl">best trade</div><div class="val pos">+${bestT.return_pct.toFixed(2)}%</div></div>
-    <div><div class="lbl">worst trade</div><div class="val neg">${worstT.return_pct.toFixed(2)}%</div></div>
-    <div><div class="lbl">avg MFE</div><div class="val pos">+${avgMfe.toFixed(2)}%</div></div>
-    <div><div class="lbl">avg MAE</div><div class="val neg">${avgMae.toFixed(2)}%</div></div>
-    <div style="grid-column:1/-1;"><div class="lbl">trade efficiency (avg)</div>
-      <div class="val ${avgEff>=50?'pos':avgEff<0?'neg':''}">${avgEff.toFixed(1)}%
-        <span style="color:var(--muted); font-size:.65rem; font-weight:400;"> of MFE captured</span></div></div>`;
+    <div class="ts-group">
+      <div class="ts-group-title">Counts</div>
+      <div class="ts-row">
+        <div><div class="lbl">Trades</div><div class="val">${trades.length}</div></div>
+        <div><div class="lbl">Avg Hold</div><div class="val">${avgBars.toFixed(1)} bars</div></div>
+        <div><div class="lbl">Long / Short</div><div class="val">${longs.length} / ${shorts.length}</div></div>
+        <div><div class="lbl">Wins / Losses</div><div class="val">
+          <span class="pos">${wins.length}</span> / <span class="neg">${losses}</span></div></div>
+      </div>
+    </div>
+    <div class="ts-group">
+      <div class="ts-group-title">Extremes</div>
+      <div class="ts-row">
+        <div><div class="lbl">Best Trade</div><div class="val pos">+${bestT.return_pct.toFixed(2)}%</div></div>
+        <div><div class="lbl">Worst Trade</div><div class="val neg">${worstT.return_pct.toFixed(2)}%</div></div>
+      </div>
+    </div>
+    <div class="ts-group">
+      <div class="ts-group-title">Excursion</div>
+      <div class="ts-row">
+        <div><div class="lbl">Avg MFE</div><div class="val pos">+${avgMfe.toFixed(2)}%</div></div>
+        <div><div class="lbl">Avg MAE</div><div class="val neg">${avgMae.toFixed(2)}%</div></div>
+      </div>
+      <div class="ts-full">
+        <div class="lbl">Trade Efficiency (avg)</div>
+        <div class="val ${avgEff>=50?'pos':avgEff<0?'neg':''}">${avgEff.toFixed(1)}%<span class="sub">of MFE captured</span></div>
+      </div>
+    </div>`;
 
   renderTradeTable();
 }
@@ -3067,6 +3557,20 @@ let _tradePriceLines = [];
 
 function highlightTradeOnChart(trade) {
   if (!_priceChart || !_priceChartCandleSeries) return;
+  // Apply price-lines + banner + state (re-resolves prices against current
+  // chart source). Then run the one-shot auto-focus for this user action.
+  _applyTradeDecorations(trade);
+  focusSelectedTrade();
+  _updateChartViewButtons();
+}
+
+// Pure decoration application: removes stale price lines, computes prices for
+// the CURRENT chart source (spread vs. underlying leg), creates new lines,
+// updates the inspector banner, and writes _selectedTradeForOverlay.
+// Does NOT change the chart viewport. Safe to call repeatedly with the same
+// trade — idempotent against current chart state.
+function _applyTradeDecorations(trade) {
+  if (!_priceChart || !_priceChartCandleSeries || !trade) return;
   const series = _priceChartCandleSeries;
 
   // Remove previous lines
@@ -3109,34 +3613,34 @@ function highlightTradeOnChart(trade) {
   }
 
   _tradePriceLines.push(series.createPriceLine({
-    price: entry, color: "#60a5fa", lineWidth: 2, lineStyle: 0,
+    price: entry, color: "#60a5fa", lineWidth: 1, lineStyle: 0,
     axisLabelVisible: true,
-    title: `#${trade.idx} ENTRY ${entry.toFixed(2)}`,
+    title: `ENTRY ${entry.toFixed(2)}`,
   }));
   if (stop != null) {
     _tradePriceLines.push(series.createPriceLine({
-      price: stop, color: "#f87171", lineWidth: 2, lineStyle: 2,
+      price: stop, color: "#f87171", lineWidth: 1, lineStyle: 2,
       axisLabelVisible: true,
-      title: (syntheticRisk ? "SL~ " : "STOP-LOSS ") + stop.toFixed(2),
+      title: (syntheticRisk ? "SL~ " : "SL ") + stop.toFixed(2),
     }));
   }
   if (target != null) {
     _tradePriceLines.push(series.createPriceLine({
-      price: target, color: "#34d399", lineWidth: 2, lineStyle: 2,
+      price: target, color: "#34d399", lineWidth: 1, lineStyle: 2,
       axisLabelVisible: true,
-      title: (syntheticRisk ? "TP~ " : "TAKE-PROFIT ") + target.toFixed(2),
+      title: (syntheticRisk ? "TP~ " : "TP ") + target.toFixed(2),
     }));
   }
   _tradePriceLines.push(series.createPriceLine({
-    price: exit, color: "#fbbf24", lineWidth: 2, lineStyle: 0,
+    price: exit, color: "#fbbf24", lineWidth: 1, lineStyle: 0,
     axisLabelVisible: true,
-    title: `EXIT ${exit.toFixed(2)} (${trade.outcome})`,
+    title: `EXIT ${exit.toFixed(2)}`,
   }));
 
-  // Update selected-trade banner
+  // Update selected-trade banner (inspector card)
   _updateSelectedBanner(trade, labelTag);
 
-  // Persist for overlay redraws on pan/zoom
+  // Single source of truth for overlay redraw + Fit Selected button.
   _selectedTradeForOverlay = {
     trade, entry, stop, target, exit,
     drawRectangles: (stop != null && target != null),
@@ -3144,12 +3648,37 @@ function highlightTradeOnChart(trade) {
     legTag: labelTag,
     syntheticRisk,
   };
+}
 
-  // STEP 1: TRUE TRADE FOCUS — tight zoom around the selected trade so it
-  // becomes the visual focal point, not a small slice inside a wide history.
-  // Window = leadBars + tradeBars + trailBars. Bars per side adapt to TF so
-  // intraday charts don't compress to a smudge.
+// Re-apply decorations + overlay against the freshly redrawn chart. Used after
+// a TF switch or chart-source switch so the selected trade stays visible without
+// the user having to re-click the marker. Preserves the current viewport — no
+// time-range focus, no price-axis override; user can click "Fit Selected" if
+// they want to zoom in.
+function restoreSelectedTradeDecorations() {
+  const sel = _selectedTradeForOverlay;
+  if (!sel || !sel.trade) return false;
+  _applyTradeDecorations(sel.trade);
+  // Defer overlay draw a frame so LWC's setData/setMarkers settle and the
+  // timeScale can resolve entry/exit coordinates.
+  requestAnimationFrame(() => {
+    redrawTradeOverlay();
+    setTimeout(redrawTradeOverlay, 80);
+  });
+  _updateChartViewButtons();
+  return true;
+}
+
+// One-shot auto-focus for the currently selected trade. Idempotent — manual
+// pan/zoom is not overridden because this is only called from explicit user
+// actions: marker click, "Fit Selected" button.
+function focusSelectedTrade() {
+  const sel = _selectedTradeForOverlay;
+  if (!sel || !_priceChart || !_priceChartCandleSeries) return false;
+  const { trade, entry, stop, target, exit } = sel;
   const candles = _lastCandlesDrawn || _currentDetail?.candles || [];
+
+  // TIME RANGE — center window on trade midpoint, per-TF buffer each side.
   const _focusFn = () => {
     if (!candles.length || !_priceChart) return;
     const targetTimes = _resolveTradeTimesOnChart(trade, candles);
@@ -3157,21 +3686,15 @@ function highlightTradeOnChart(trade) {
     const exitIdx  = targetTimes.exitIdx;
     if (entryIdx < 0 || exitIdx < 0) return;
     const tradeBars = Math.max(1, exitIdx - entryIdx + 1);
-    // Per-TF context padding (bars on EACH side of the trade midpoint).
     const PAD_BY_TF = {
       "1m": 15, "5m": 12, "10m": 12, "15m": 10, "30m": 10,
       "1h":  8, "4h":  8, "1d": 10,
     };
     const sidePad   = PAD_BY_TF[_currentTf] || 10;
-    // EXPLICIT CENTERING: anchor at trade midpoint, half-window each side.
-    // Ensures overlay always lands at the visual center of the viewport,
-    // regardless of where the trade sits in the underlying data.
     const tradeMidIdx = (entryIdx + exitIdx) / 2;
     const halfWindow  = sidePad + Math.ceil(tradeBars / 2);
     let from = Math.round(tradeMidIdx - halfWindow);
     let to   = Math.round(tradeMidIdx + halfWindow);
-    // If clamped on one side, push the other side out by the same amount so
-    // the visible window stays the same size — overlay still centered.
     const maxIdx = candles.length - 1;
     if (from < 0) { to = Math.min(maxIdx, to + (-from)); from = 0; }
     if (to > maxIdx) {
@@ -3183,35 +3706,54 @@ function highlightTradeOnChart(trade) {
     });
   };
   _focusFn();
-  // Re-apply after layout/animation settles so Inspect-toggle, RAF, or
-  // resize never leaves a stale wider-than-intended view.
   requestAnimationFrame(_focusFn);
   setTimeout(_focusFn, 120);
 
-  // STEP 2: Auto-scale Y-axis to fit entry/exit/stop/target with padding.
-  // Use autoscaleInfoProvider so LWC respects these bounds without ever
-  // collapsing to candle-only range.
+  // PRICE RANGE — fit entry/exit/stop/target with 20% pad via autoscaleInfoProvider.
   const focusPrices = [entry, exit, stop, target].filter(v => v != null && isFinite(v));
   if (focusPrices.length >= 2) {
     const minV = Math.min(...focusPrices);
     const maxV = Math.max(...focusPrices);
     const span = Math.max(maxV - minV, Math.abs(entry) * 0.001);
-    const padPx = span * 0.20;   // 20% headroom above + below
+    const padPx = span * 0.20;
     const lo = minV - padPx;
     const hi = maxV + padPx;
-    series.applyOptions({
+    _priceChartCandleSeries.applyOptions({
       autoscaleInfoProvider: () => ({
         priceRange: { minValue: lo, maxValue: hi },
       }),
     });
   }
 
-  // STEP 3: Defer first overlay draw one frame so autoscale + setVisibleRange
-  // settle, then draw. Schedule a second draw shortly after as belt-and-braces.
   requestAnimationFrame(() => {
     redrawTradeOverlay();
     setTimeout(redrawTradeOverlay, 80);
   });
+  return true;
+}
+
+// Restore the broader default chart view. Does NOT clear the selected trade
+// — price lines and overlay stay drawn; only the viewport returns to fitContent.
+function resetChartView() {
+  if (!_priceChart || !_priceChartCandleSeries) return;
+  // Drop the trade-focused price-range override so LWC auto-scales to candles.
+  try {
+    _priceChartCandleSeries.applyOptions({ autoscaleInfoProvider: undefined });
+  } catch (e) {}
+  _priceChart.timeScale().fitContent();
+  // Redraw overlay rectangles against the new viewport.
+  requestAnimationFrame(() => {
+    redrawTradeOverlay();
+    setTimeout(redrawTradeOverlay, 80);
+  });
+}
+
+function _updateChartViewButtons() {
+  const fitBtn = document.getElementById("chartFitBtn");
+  if (!fitBtn) return;
+  const hasSel = !!_selectedTradeForOverlay;
+  fitBtn.disabled = !hasSel;
+  fitBtn.classList.toggle("disabled", !hasSel);
 }
 
 function _resolveTradeTimesOnChart(trade, candles) {
@@ -3297,19 +3839,69 @@ function _updateSelectedBanner(trade, labelTag) {
   // Humanized duration
   const dur = _humanizeDuration(trade.bars, _currentTf);
 
+  const pnlSign = realizedUsd >= 0 ? "+" : "−";
+  const pnlAbs  = Math.abs(realizedUsd);
+  const pnlCls  = realizedUsd >= 0 ? "pos" : "neg";
+  const fmtUsd  = (n) => "$" + Math.round(n).toLocaleString();
+  const legTag  = labelTag || "";
+
   el.innerHTML = `
-    <span class="sb-chip ${sideCls}">#${trade.idx} · ${sideTxt} ${labelTag}</span>
-    <span class="sb-item"><b style="color:var(--info);">ENTRY</b> ${entryPx.toFixed(2)}</span>
-    ${stopShown ? `<span class="sb-item"><b style="color:var(--sell);">STOP</b> ${trade.stop_price.toFixed(2)}</span>` : ""}
-    ${targetShown ? `<span class="sb-item"><b style="color:var(--buy);">TARGET</b> ${trade.target_price.toFixed(2)}</span>` : ""}
-    <span class="sb-item"><b style="color:var(--accent);">EXIT</b> ${exitPx.toFixed(2)} → ${trade.outcome.toUpperCase()}</span>
-    <span class="sb-item"><b style="color:var(--sell);">RISK</b> $${riskUsd.toFixed(0)}</span>
-    <span class="sb-item"><b style="color:var(--buy);">REWARD</b> $${rewardUsd.toFixed(0)}</span>
-    <span class="sb-item ${realizedUsd >= 0 ? "pos" : "neg"}"><b style="color:var(--accent);">P&amp;L</b> ${realizedUsd >= 0 ? "+" : "−"}$${Math.abs(realizedUsd).toFixed(0)}</span>
-    <span class="sb-item ${retCls}">${trade.return_pct >= 0 ? "+" : ""}${trade.return_pct.toFixed(2)}% · R ${rRealized.toFixed(2)}</span>
-    <span class="sb-item"><b style="color:var(--muted);">MFE</b> +${trade.mfe_pct.toFixed(2)}% · <b style="color:var(--muted);">MAE</b> ${trade.mae_pct.toFixed(2)}%</span>
-    <span class="sb-item"><b style="color:var(--muted);">HELD</b> ${dur}</span>
-    <button class="sb-clear" onclick="clearSelectedTrade()">clear ✕</button>`;
+    <div class="sb-header">
+      <span class="sb-chip ${sideCls}">${sideTxt}</span>
+      <span class="sb-trade-id">Trade #${trade.idx}</span>
+      ${legTag ? `<span class="sb-leg">· ${escapeHtml(legTag)}</span>` : ""}
+      <span class="sb-outcome">${escapeHtml(trade.outcome.toUpperCase())}</span>
+      <span class="sb-pnl ${pnlCls}">${pnlSign}${fmtUsd(pnlAbs)}</span>
+      <button class="sb-clear" onclick="clearSelectedTrade()" title="Clear overlay">Clear ✕</button>
+    </div>
+    <div class="sb-grid">
+      <div class="sb-cell">
+        <div class="lbl">Entry</div>
+        <div class="val">${entryPx.toFixed(2)}</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">Exit</div>
+        <div class="val">${exitPx.toFixed(2)}</div>
+      </div>
+      ${stopShown ? `
+      <div class="sb-cell">
+        <div class="lbl">Stop</div>
+        <div class="val neg">${trade.stop_price.toFixed(2)}</div>
+      </div>` : ""}
+      ${targetShown ? `
+      <div class="sb-cell">
+        <div class="lbl">Target</div>
+        <div class="val pos">${trade.target_price.toFixed(2)}</div>
+      </div>` : ""}
+      <div class="sb-cell">
+        <div class="lbl">Result</div>
+        <div class="val ${retCls}">${trade.return_pct >= 0 ? "+" : ""}${trade.return_pct.toFixed(2)}%</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">R Multiple</div>
+        <div class="val ${rRealized >= 0 ? "pos" : "neg"}">${rRealized >= 0 ? "+" : ""}${rRealized.toFixed(2)}</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">Risk</div>
+        <div class="val muted">${fmtUsd(riskUsd)}</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">Reward</div>
+        <div class="val muted">${fmtUsd(rewardUsd)}</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">MFE</div>
+        <div class="val pos">+${trade.mfe_pct.toFixed(2)}%</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">MAE</div>
+        <div class="val neg">${trade.mae_pct.toFixed(2)}%</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">Held</div>
+        <div class="val muted">${escapeHtml(dur)}</div>
+      </div>
+    </div>`;
   el.classList.add("show");
 }
 
@@ -3328,6 +3920,7 @@ function clearSelectedTrade() {
   redrawTradeOverlay();
   const el = document.getElementById("selectedTradeBanner");
   if (el) el.classList.remove("show");
+  _updateChartViewButtons();
 }
 
 function redrawTradeOverlay() {
