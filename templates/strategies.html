@@ -1,0 +1,4285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Carver Strategy Pager · Futures Research</title>
+  <style>
+    :root {
+      --bg:#0a0e16; --panel:#0e1320; --panel2:#11172a; --border:#1e293b;
+      --ink:#cbd5e1; --muted:#64748b; --dim:#475569;
+      --buy:#34d399; --sell:#f87171; --accent:#fbbf24; --info:#60a5fa;
+      --warn:#f59e0b; --defer:#a78bfa;
+    }
+    * { box-sizing:border-box; }
+    html, body { margin:0; padding:0; background:var(--bg); color:var(--ink);
+      font-family: ui-sans-serif, -apple-system, "SF Pro Text", system-ui, sans-serif;
+      font-size:13px; min-height:100vh; }
+
+    header.top {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:.4rem .8rem; background:var(--panel2); border-bottom:1px solid var(--border);
+      gap:1rem; height:42px; position:sticky; top:0; z-index:10;
+    }
+    .logo { font-weight:700; font-size:.95rem; letter-spacing:.04em; }
+    .logo span { color:var(--accent); }
+    .top-meta { display:flex; gap:1rem; align-items:center; font-size:.72rem;
+      color:var(--muted); font-family:ui-monospace,monospace; }
+    .top-meta b { color:var(--ink); font-weight:600; }
+
+    .controls {
+      display:flex; align-items:center; gap:.9rem; padding:.45rem .8rem;
+      background:var(--panel2); border-bottom:1px solid var(--border);
+      font-size:.75rem; flex-wrap:wrap;
+    }
+    .ctl-group { display:flex; align-items:center; gap:.45rem; }
+    .ctl-group + .ctl-group { padding-left:.9rem; border-left:1px solid var(--border); }
+    .ctl-actions { margin-left:auto; gap:.4rem; }
+    .controls label { color:var(--muted); text-transform:uppercase; letter-spacing:.05em;
+      font-size:.6rem; font-weight:600; }
+    .controls input, .controls select {
+      background:var(--bg); color:var(--ink); border:1px solid var(--border);
+      padding:.28rem .5rem; border-radius:3px; font-size:.75rem;
+      font-family:ui-monospace,monospace;
+    }
+    .controls input:focus, .controls select:focus {
+      outline:none; border-color:var(--info);
+    }
+    .controls button {
+      background:var(--panel); color:var(--ink);
+      border:1px solid var(--border);
+      padding:.32rem .65rem; border-radius:3px; cursor:pointer;
+      font-weight:600; font-size:.72rem; letter-spacing:.02em;
+      transition: border-color .12s, background .12s, color .12s;
+    }
+    .controls button:hover { border-color:var(--info); color:#fff; }
+    .controls button.primary {
+      background:var(--accent); color:#0a0e16; border-color:var(--accent);
+      font-weight:700; padding:.34rem .85rem;
+    }
+    .controls button.primary:hover { filter:brightness(1.08); color:#0a0e16; }
+    .controls button.quiet {
+      background:transparent; border-color:transparent; color:var(--muted);
+      padding:.32rem .45rem;
+    }
+    .controls button.quiet:hover { color:var(--ink); border-color:var(--border); background:var(--panel); }
+    .controls .sel-count {
+      color:var(--muted); font-size:.66rem; letter-spacing:.04em;
+      text-transform:uppercase; font-family:ui-monospace,monospace;
+      padding-left:.3rem;
+    }
+    .controls .sel-count b { color:var(--accent); font-weight:700; }
+
+    /* left rail (replaces top tabs) */
+    main {
+      display:grid; grid-template-columns: 220px 1fr;
+      gap:1px; background:var(--border); padding:1px;
+      min-height: calc(100vh - 78px);
+    }
+    .rail {
+      background:var(--panel); padding:.5rem .35rem; overflow-y:auto;
+      display:flex; flex-direction:column; gap:.7rem;
+      position:sticky; top:78px; max-height:calc(100vh - 78px);
+    }
+    .rail-section { display:flex; flex-direction:column; gap:.2rem; }
+    .rail-h {
+      font-size:.6rem; text-transform:uppercase; letter-spacing:.06em;
+      color:var(--muted); padding:.2rem .35rem; font-weight:700;
+    }
+    .rail-item {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:.32rem .45rem; cursor:pointer; border-radius:3px;
+      font-size:.72rem; color:var(--ink); transition: background .08s;
+    }
+    .rail-item:hover { background:var(--panel2); }
+    .rail-item.active {
+      background:var(--bg); color:var(--accent); font-weight:700;
+      border-left:2px solid var(--accent); padding-left:calc(.45rem - 2px);
+    }
+    .rail-item .count {
+      font-family:ui-monospace,monospace; color:var(--dim); font-size:.62rem;
+    }
+    .rail-item.active .count { color:var(--accent); }
+    .rail-item .tier-dot {
+      display:inline-block; width:5px; height:5px; border-radius:50%;
+      margin-right:.4rem; vertical-align:middle; background:var(--dim);
+    }
+    .rail-item .tier-dot.t1 { background:var(--accent); }
+    .rail-item .tier-dot.t2 { background:var(--buy); }
+    .rail-item .tier-dot.t3 { background:var(--info); }
+    .rail-item .tier-dot.t4 { background:var(--info); }
+    .rail-item .tier-dot.t5 { background:var(--muted); }
+    .rail-item .tier-dot.t6 { background:var(--muted); }
+    .rail-item .tier-dot.t7 { background:var(--warn); }
+    .rail-item .tier-dot.t8 { background:var(--defer); }
+
+    .rail-controls { display:flex; flex-direction:column; gap:.35rem; }
+    .rail-controls label {
+      font-size:.6rem; text-transform:uppercase; letter-spacing:.05em;
+      color:var(--muted); padding:0 .35rem;
+    }
+    .rail-controls select, .rail-controls input {
+      background:var(--bg); color:var(--ink); border:1px solid var(--border);
+      padding:.3rem .45rem; border-radius:3px; font-size:.72rem;
+      font-family:ui-monospace,monospace; width:100%;
+    }
+    .rail-view-toggle { display:flex; gap:2px; padding:0 .35rem; }
+    .rail-view-toggle button {
+      flex:1; background:var(--bg); color:var(--muted);
+      border:1px solid var(--border); padding:.3rem .4rem; cursor:pointer;
+      font-size:.62rem; font-family:ui-monospace,monospace;
+      text-transform:uppercase; letter-spacing:.04em;
+    }
+    .rail-view-toggle button.active {
+      background:var(--accent); color:#0a0e16; border-color:var(--accent);
+      font-weight:700;
+    }
+    .rail-shortcuts {
+      font-size:.6rem; color:var(--muted); padding:.3rem .35rem;
+      line-height:1.5; font-family:ui-monospace,monospace;
+      border-top:1px dashed var(--border); margin-top:auto;
+    }
+    .rail-shortcuts kbd {
+      background:var(--bg); border:1px solid var(--border); padding:0 .25rem;
+      border-radius:2px; color:var(--ink); margin:0 .15rem;
+    }
+
+    .grid-pane { background:var(--bg); padding:.6rem .8rem; overflow:auto; }
+
+    /* post-run quick-stat banner — grouped run summary */
+    .quickstats {
+      display:flex; flex-wrap:wrap; align-items:stretch;
+      gap:0; margin-bottom:.6rem;
+      background:var(--panel); border:1px solid var(--border); border-radius:4px;
+      overflow:hidden;
+    }
+    .qs-title {
+      display:flex; align-items:center; padding:.55rem .8rem;
+      font-size:.6rem; text-transform:uppercase; letter-spacing:.08em;
+      color:var(--accent); font-weight:700; font-family:ui-monospace,monospace;
+      background:var(--panel2); border-right:1px solid var(--border);
+    }
+    .qs-group {
+      display:flex; gap:.85rem; padding:.5rem .8rem;
+    }
+    .qs-group + .qs-group { border-left:1px solid var(--border); }
+    .qs-cell { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+    .qs-cell .lbl { font-size:.58rem; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+    .qs-cell .val { font-family:ui-monospace,monospace; font-weight:700;
+      font-size:.88rem; color:var(--ink); white-space:nowrap; }
+    .qs-cell .val.pos { color:var(--buy); }
+    .qs-cell .val.neg { color:var(--sell); }
+    .qs-cell .sub { font-size:.6rem; color:var(--dim);
+      font-family:ui-monospace,monospace; }
+
+    /* filter chips */
+    .chips { display:flex; gap:.3rem; flex-wrap:wrap; margin-bottom:.5rem;
+      align-items:center; padding:0 .2rem; }
+    .chips .label { font-size:.6rem; color:var(--muted); text-transform:uppercase;
+      letter-spacing:.05em; margin-right:.2rem; }
+    .chip {
+      background:var(--panel); color:var(--muted); border:1px solid var(--border);
+      padding:.2rem .55rem; border-radius:11px; cursor:pointer;
+      font-size:.65rem; font-family:ui-monospace,monospace;
+      transition: all .1s;
+    }
+    .chip:hover { color:var(--ink); border-color:var(--info); }
+    .chip.active {
+      background:var(--info); color:#0a0e16; border-color:var(--info);
+      font-weight:700;
+    }
+
+    /* rank badges */
+    .rank-badge {
+      position:absolute; top:-6px; right:-6px;
+      width:24px; height:24px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:.9rem; font-weight:700; z-index:2;
+      background:var(--panel2); border:2px solid var(--border);
+      box-shadow:0 2px 6px rgba(0,0,0,.5);
+    }
+    .rank-badge.r1 { background:var(--accent); color:#0a0e16; border-color:var(--accent); }
+    .rank-badge.r2 { background:var(--info);   color:#0a0e16; border-color:var(--info); }
+    .rank-badge.r3 { background:var(--buy);    color:#0a0e16; border-color:var(--buy); }
+
+    .card-spark {
+      display:block; width:100%; height:36px;
+      background:var(--bg); border-radius:2px;
+    }
+    .spark-end-dot {
+      font-family:ui-monospace,monospace; font-size:.6rem;
+      color:var(--accent); text-align:right;
+      margin-top:-12px; padding-right:.25rem; position:relative; z-index:1;
+    }
+
+    /* family header — extended with mini stats */
+    .family-stats {
+      display:flex; gap:.6rem; margin-left:auto; font-size:.62rem;
+      font-family:ui-monospace,monospace;
+    }
+    .family-stats .fs-item {
+      color:var(--muted); display:flex; gap:.25rem;
+    }
+    .family-stats .fs-item b { color:var(--ink); }
+    .family-stats .fs-item .pos { color:var(--buy); }
+    .family-stats .fs-item .neg { color:var(--sell); }
+
+    /* compare modal */
+    .compare-grid {
+      display:grid; gap:.5rem; padding:.6rem .9rem;
+      grid-auto-flow:column; grid-auto-columns:minmax(260px, 1fr);
+      overflow-x:auto; max-height:80vh;
+    }
+    .cmp-col {
+      background:var(--bg); border:1px solid var(--border); border-radius:3px;
+      padding:.5rem .55rem; display:flex; flex-direction:column; gap:.4rem;
+    }
+    .cmp-col h3 {
+      margin:0; font-size:.78rem; color:var(--accent);
+      font-family:ui-monospace,monospace;
+    }
+    .cmp-col .cname { color:var(--ink); font-size:.7rem; font-weight:600; }
+    .cmp-col .cmeta { color:var(--muted); font-size:.6rem;
+      font-family:ui-monospace,monospace; }
+    .cmp-spark { width:100%; height:50px; }
+    .cmp-metrics { display:grid; grid-template-columns: 1fr 1fr; gap:.25rem; }
+    .cmp-metrics .cm-cell {
+      background:var(--panel); border:1px solid var(--border);
+      padding:.25rem .4rem; border-radius:2px;
+    }
+    .cmp-metrics .lbl { font-size:.55rem; color:var(--muted);
+      text-transform:uppercase; }
+    .cmp-metrics .val { font-family:ui-monospace,monospace; font-weight:700;
+      font-size:.75rem; }
+    .cmp-metrics .val.pos { color:var(--buy); }
+    .cmp-metrics .val.neg { color:var(--sell); }
+    .family-block { margin-bottom:1.1rem; }
+    .family-head {
+      display:flex; align-items:baseline; gap:.5rem; margin-bottom:.4rem;
+      padding-bottom:.25rem; border-bottom:1px solid var(--border);
+    }
+    .family-title { font-size:.78rem; text-transform:uppercase; letter-spacing:.06em;
+      color:var(--ink); font-weight:700; }
+    .family-tier { font-size:.65rem; color:var(--accent);
+      font-family:ui-monospace,monospace; padding:.05rem .3rem;
+      background:var(--panel2); border:1px solid var(--border); border-radius:2px; }
+    .family-meta { color:var(--muted); font-size:.7rem; }
+
+    .card-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap:.4rem; }
+
+    .card {
+      background:var(--panel); border:1px solid var(--border); border-radius:4px;
+      padding:.6rem .7rem; display:flex; flex-direction:column; gap:.45rem;
+      transition: border-color .12s, transform .08s, background .12s;
+      position:relative;
+    }
+    .card:hover { border-color:#334155; transform:translateY(-1px); }
+    .card.selected { border-color:var(--accent); background:var(--panel2); }
+    .card.selected::before {
+      content:""; position:absolute; left:0; top:0; bottom:0; width:2px;
+      background:var(--accent); border-radius:4px 0 0 4px;
+    }
+    .card.has-result.pos { border-left:3px solid var(--buy); }
+    .card.has-result.neg { border-left:3px solid var(--sell); }
+
+    /* result inline strip — shown after backtest */
+    .card-result {
+      display:grid; grid-template-columns: 1fr auto auto; gap:.3rem;
+      align-items:center; margin-top:.15rem; padding:.3rem .4rem;
+      background:var(--bg); border-radius:2px; font-family:ui-monospace,monospace;
+      font-size:.7rem;
+    }
+    .card-result .ret { font-weight:700; }
+    .card-result .ret.pos { color:var(--buy); }
+    .card-result .ret.neg { color:var(--sell); }
+    .card-result .sh   { color:var(--ink); font-size:.65rem; }
+    .card-result .sh.pos { color:var(--buy); }
+    .card-result .sh.neg { color:var(--sell); }
+    .card-spark { display:block; width:100%; height:28px; }
+
+    /* list view */
+    .card-grid.list {
+      grid-template-columns: 1fr;
+      gap:.25rem;
+    }
+    .card-grid.list .card {
+      display:grid;
+      grid-template-columns: 50px 1fr 70px 60px 60px 60px 60px 90px;
+      gap:.6rem; align-items:center; padding:.35rem .55rem;
+    }
+    .card-grid.list .card-head,
+    .card-grid.list .card-meta,
+    .card-grid.list .card-desc,
+    .card-grid.list .card-overlay,
+    .card-grid.list .card-note,
+    .card-grid.list .card-actions,
+    .card-grid.list .card-result { display:none; }
+    .card-grid.list .ls-id    { color:var(--accent); font-weight:700;
+                                font-family:ui-monospace,monospace; font-size:.72rem; }
+    .card-grid.list .ls-name  { color:var(--ink); font-size:.75rem; overflow:hidden;
+                                text-overflow:ellipsis; white-space:nowrap; }
+    .card-grid.list .ls-fam   { color:var(--muted); font-size:.62rem;
+                                text-transform:uppercase; letter-spacing:.04em;
+                                font-family:ui-monospace,monospace; }
+    .card-grid.list .ls-num   { text-align:right; font-family:ui-monospace,monospace;
+                                font-size:.72rem; }
+    .card-grid.list .ls-num.pos { color:var(--buy); }
+    .card-grid.list .ls-num.neg { color:var(--sell); }
+    .card-grid.list .ls-num.dim { color:var(--dim); }
+    .card-grid.list .ls-run {
+      background:var(--info); color:#0a0e16; border:none; padding:.25rem .5rem;
+      border-radius:2px; cursor:pointer; font-size:.6rem; font-weight:700;
+      text-transform:uppercase; font-family:ui-monospace,monospace;
+    }
+    .card-grid.list .ls-run.deferred { background:var(--defer); }
+    .card-grid.list .ls-run.ops { background:var(--dim); color:var(--ink); }
+    .card-grid.list .card.has-result.pos { background:rgba(52,211,153,.05); }
+    .card-grid.list .card.has-result.neg { background:rgba(248,113,113,.05); }
+
+    .card-head { display:flex; align-items:center; gap:.5rem; }
+    .card-check {
+      flex:0 0 auto; width:14px; height:14px; cursor:pointer;
+      accent-color:var(--accent); margin:0;
+    }
+    .card-id {
+      font-family:ui-monospace,monospace; font-weight:700; font-size:.7rem;
+      color:var(--accent); padding:.05rem .35rem; background:var(--bg);
+      border-radius:2px; letter-spacing:.02em;
+    }
+    .card-name { font-size:.8rem; font-weight:600; color:var(--ink); flex:1;
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      letter-spacing:.005em; }
+
+    /* Compact single-line meta replacing the old pill grid */
+    .card-meta { display:flex; align-items:center; gap:.35rem; font-size:.64rem;
+      font-family:ui-monospace,monospace; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.05em;
+    }
+    .card-meta .sep { color:var(--dim); }
+    .card-meta .horizon.h-short  { color:var(--sell); }
+    .card-meta .horizon.h-medium { color:var(--info); }
+    .card-meta .horizon.h-long   { color:var(--buy);  }
+    .card-meta .tier { color:var(--ink); }
+    .card-meta .overlay { color:var(--warn); }
+
+    .badge { font-size:.58rem; font-weight:700; padding:.1rem .4rem;
+      border-radius:2px; text-transform:uppercase; letter-spacing:.05em;
+      font-family:ui-monospace,monospace;
+    }
+    .badge.in-head { flex:0 0 auto; }
+    .b-impl   { background:transparent; color:var(--buy);   border:1px solid var(--buy); }
+    .b-stub   { background:transparent; color:var(--muted); border:1px solid var(--border); }
+    .b-defer  { background:transparent; color:var(--defer); border:1px solid var(--defer); }
+    .b-overlay{ background:transparent; color:var(--warn);  border:1px solid var(--warn); }
+
+    .card-desc { font-size:.72rem; color:var(--muted); line-height:1.4;
+      display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+      overflow:hidden; }
+    .card-note { font-size:.65rem; color:var(--defer); font-style:italic; line-height:1.3; }
+
+    .card-actions { display:flex; gap:.3rem; margin-top:.15rem; }
+    .btn-run {
+      flex:1; background:var(--panel2); color:var(--ink);
+      border:1px solid var(--border);
+      padding:.32rem .5rem; border-radius:3px; cursor:pointer;
+      font-weight:600; font-size:.7rem; letter-spacing:.02em;
+      font-family: ui-sans-serif, -apple-system, system-ui, sans-serif;
+      transition: border-color .12s, background .12s, color .12s;
+    }
+    .btn-run:hover { border-color:var(--info); color:#fff; }
+    .btn-run.primary { background:var(--info); color:#0a0e16; border-color:var(--info); font-weight:700; }
+    .btn-run.primary:hover { filter:brightness(1.08); color:#0a0e16; }
+    .btn-run.deferred { background:transparent; color:var(--defer); border-color:var(--defer); }
+    .btn-run.ops      { background:transparent; color:var(--muted); }
+    .btn-run.icon     { flex:0 0 auto; padding:.32rem .55rem; }
+    .btn-run:disabled { opacity:.5; cursor:not-allowed; }
+
+    /* ── results pane ─────────────────────────────────────────────────── */
+    .results-pane {
+      background:var(--panel); padding:.6rem; overflow:auto; min-width:0;
+      position:sticky; top:120px; max-height:calc(100vh - 121px);
+    }
+    .results-head {
+      font-size:.7rem; text-transform:uppercase; letter-spacing:.06em;
+      color:var(--muted); margin-bottom:.4rem; padding-bottom:.25rem;
+      border-bottom:1px solid var(--border);
+      display:flex; justify-content:space-between; align-items:baseline;
+    }
+    .results-empty { color:var(--dim); font-size:.75rem; font-style:italic;
+      padding:1rem 0; text-align:center; }
+    .result-card {
+      background:var(--bg); border:1px solid var(--border); border-radius:3px;
+      padding:.5rem .55rem; margin-bottom:.4rem;
+    }
+    .result-head { display:flex; align-items:center; gap:.4rem; margin-bottom:.3rem; }
+    .result-id { font-family:ui-monospace,monospace; font-weight:700;
+      color:var(--accent); font-size:.75rem; }
+    .result-name { font-size:.72rem; color:var(--ink); flex:1; }
+    .result-status { font-size:.6rem; padding:.05rem .3rem; border-radius:2px;
+      text-transform:uppercase; font-family:ui-monospace,monospace; font-weight:700; }
+    .s-ok               { background:var(--buy);   color:#0a0e16; }
+    .s-deferred         { background:var(--defer); color:#0a0e16; }
+    .s-not_implemented  { background:var(--dim);   color:var(--ink); }
+    .s-data_required    { background:var(--sell);  color:white; }
+    .s-data_insufficient{ background:var(--sell);  color:white; }
+    .s-operational      { background:var(--warn);  color:#0a0e16; }
+    .s-running          { background:var(--info);  color:#0a0e16; }
+
+    .result-metrics {
+      display:grid; grid-template-columns: repeat(3, 1fr); gap:.35rem .5rem;
+      font-family:ui-monospace,monospace; font-size:.72rem;
+      margin-top:.3rem;
+    }
+    .result-metrics-2 {
+      display:grid; grid-template-columns: repeat(3, 1fr); gap:.35rem .5rem;
+      font-family:ui-monospace,monospace; font-size:.72rem;
+      margin-top:.25rem; padding-top:.25rem;
+      border-top:1px dashed var(--border);
+    }
+    .metric-lbl { color:var(--muted); font-size:.6rem; text-transform:uppercase;
+      letter-spacing:.04em; }
+    .metric-val { color:var(--ink); font-weight:700; }
+    .metric-val.pos { color:var(--buy); }
+    .metric-val.neg { color:var(--sell); }
+    .metric-val.dim { color:var(--dim); }
+
+    .result-meta { font-size:.62rem; color:var(--muted); margin-top:.3rem;
+      font-family:ui-monospace,monospace; }
+    .result-note { font-size:.65rem; color:var(--defer); margin-top:.3rem;
+      font-style:italic; line-height:1.35; }
+    .result-warns { font-size:.62rem; color:var(--warn); margin-top:.25rem;
+      line-height:1.3; }
+
+    /* leaderboard — full-width top panel */
+    .lb-panel {
+      background:var(--panel); border-bottom:2px solid var(--accent);
+      padding:.6rem .8rem .7rem;
+      max-height:0; overflow:hidden;
+      transition: max-height .25s ease-in-out, padding .25s;
+    }
+    .lb-panel.open { max-height:80vh; overflow:auto; padding:.6rem .8rem .7rem; }
+    .lb-panel .lb-wrap { background:transparent; border:none; padding:0; margin:0; }
+    .lb-head {
+      display:flex; justify-content:space-between; align-items:flex-end;
+      margin-bottom:.6rem; gap:1rem;
+    }
+    .lb-title-block { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+    .lb-title { font-size:.95rem; text-transform:uppercase; letter-spacing:.08em;
+      color:var(--accent); font-weight:700; }
+    .lb-title .count { color:var(--muted); font-weight:400; margin-left:.4rem;
+      font-size:.7rem; }
+    .lb-context {
+      font-size:.66rem; color:var(--muted); font-family:ui-monospace,monospace;
+      letter-spacing:.03em;
+    }
+    .lb-context b { color:var(--ink); font-weight:600; }
+    .lb-context .sep { color:var(--dim); margin:0 .35rem; }
+    .lb-context .skip-toggle {
+      color:var(--warn); cursor:pointer; text-decoration:underline dotted;
+    }
+    .lb-context .skip-toggle:hover { color:#fcd34d; }
+    .lb-controls { display:flex; gap:.5rem; align-items:center; flex-shrink:0; }
+    .lb-controls label { color:var(--muted); font-size:.65rem;
+      text-transform:uppercase; letter-spacing:.05em; }
+    .lb-controls select {
+      background:var(--bg); color:var(--ink); border:1px solid var(--border);
+      padding:.22rem .45rem; border-radius:3px; font-size:.75rem;
+      font-family:ui-monospace,monospace;
+    }
+    .lb-controls .lb-close {
+      background:transparent; color:var(--muted); border:1px solid var(--border);
+      padding:.28rem .65rem; border-radius:3px; cursor:pointer;
+      font-size:.7rem; font-weight:600;
+    }
+    .lb-controls .lb-close:hover { color:var(--ink); border-color:var(--ink); }
+
+    /* Featured KPI strip — winner card dominates, window subdued */
+    .lb-summary {
+      display:grid;
+      grid-template-columns: 1.55fr 1.05fr 1.05fr 1.2fr .85fr;
+      gap:.55rem; margin-bottom:.65rem;
+    }
+    @media (max-width: 1100px) {
+      .lb-summary { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    }
+    .lb-stat {
+      background:var(--bg); border:1px solid var(--border); border-radius:4px;
+      padding:.55rem .7rem;
+      display:flex; flex-direction:column; justify-content:center;
+    }
+    .lb-stat .lbl { color:var(--muted); font-size:.6rem;
+      text-transform:uppercase; letter-spacing:.06em; margin-bottom:.2rem;
+      font-weight:600;
+    }
+    .lb-stat .val { font-family:ui-monospace,monospace; font-size:1rem;
+      font-weight:700; color:var(--ink); line-height:1.15; }
+    .lb-stat .sub { color:var(--muted); font-size:.66rem;
+      font-family:ui-monospace,monospace; margin-top:.25rem;
+      letter-spacing:.02em;
+    }
+    .lb-stat.featured {
+      border-color:var(--accent);
+      background: linear-gradient(135deg, rgba(251,191,36,.10), rgba(251,191,36,.02));
+      padding:.7rem .85rem;
+    }
+    .lb-stat.featured .lbl { color:var(--accent); }
+    .lb-stat.featured .val { font-size:1.25rem; color:var(--accent); }
+    .lb-stat.featured .sub { color:var(--ink); font-weight:500; }
+    .lb-stat.muted {
+      border-color:transparent; background:transparent;
+    }
+    .lb-stat.muted .val { font-size:.78rem; color:var(--muted); }
+    .lb-stat.muted .sub { color:var(--dim); }
+    /* keep backwards-compat: any old .lb-stat.gold becomes featured */
+    .lb-stat.gold { border-color:var(--accent);
+      background: linear-gradient(135deg, rgba(251,191,36,.08), transparent); }
+
+    .lb-table { width:100%; border-collapse:collapse;
+      font-family:ui-monospace,monospace; font-size:.78rem; }
+    .lb-table th {
+      text-align:left; padding:.45rem .55rem; color:var(--muted);
+      font-size:.6rem; text-transform:uppercase; letter-spacing:.06em;
+      font-weight:600; border-bottom:1px solid var(--border);
+      position:sticky; top:0; background:var(--panel); z-index:2;
+    }
+    .lb-table th.num { text-align:right; }
+    .lb-table td {
+      padding:.45rem .55rem; border-bottom:1px solid rgba(30,41,59,.4);
+      vertical-align:middle;
+    }
+    .lb-table tr {
+      cursor:pointer; transition: background .08s, box-shadow .08s;
+      position:relative;
+    }
+    .lb-table tbody tr:hover {
+      background:var(--panel2);
+      box-shadow: inset 2px 0 0 var(--info);
+    }
+    .lb-table tbody tr:hover .name { color:#fff; }
+    .lb-table tr.top1 { background:rgba(251,191,36,.10); }
+    .lb-table tr.top1:hover { background:rgba(251,191,36,.18);
+      box-shadow: inset 2px 0 0 var(--accent); }
+    .lb-table tr.top2 { background:rgba(96,165,250,.08); }
+    .lb-table tr.top2:hover { background:rgba(96,165,250,.16); }
+    .lb-table tr.top3 { background:rgba(52,211,153,.06); }
+    .lb-table tr.top3:hover { background:rgba(52,211,153,.14); }
+    .lb-table tr.active-row {
+      background:var(--panel2); box-shadow: inset 2px 0 0 var(--accent);
+    }
+    .lb-table .rank { color:var(--dim); font-weight:700; text-align:right;
+      width:36px; font-size:.78rem; }
+    .lb-table tr.top1 .rank { color:var(--accent); font-size:.9rem; }
+    .lb-table tr.top2 .rank { color:var(--info);   font-size:.85rem; }
+    .lb-table tr.top3 .rank { color:var(--buy);    font-size:.85rem; }
+    .lb-table .id { color:var(--accent); font-weight:700; width:48px;
+      font-size:.74rem; }
+    .lb-table .name { color:var(--ink); padding-right:.5rem; }
+    .lb-table .fam-tag {
+      display:inline-block; padding:.08rem .4rem; border-radius:2px;
+      font-size:.58rem; text-transform:uppercase; letter-spacing:.05em;
+      background:transparent; color:var(--muted); border:1px solid var(--border);
+      margin-left:.45rem; font-weight:600; vertical-align:middle;
+    }
+    .lb-table .num { text-align:right; font-weight:600;
+      font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .lb-table .num.pos { color:var(--buy); }
+    .lb-table .num.neg { color:var(--sell); }
+    .lb-table .num.dim { color:var(--dim); }
+    .lb-table .inspect-hint {
+      visibility:hidden; color:var(--accent); font-size:.6rem;
+      letter-spacing:.04em; text-transform:uppercase;
+    }
+    .lb-table tbody tr:hover .inspect-hint { visibility:visible; }
+
+    .lb-bar {
+      display:inline-block; height:6px; background:var(--border);
+      border-radius:1px; overflow:hidden; vertical-align:middle;
+      width:60px; margin-right:.4rem;
+    }
+    .lb-bar > span { display:block; height:100%; background:var(--buy); }
+    .lb-bar.neg > span { background:var(--sell); }
+
+    .lb-progress {
+      height:4px; background:var(--panel2); border-radius:1px;
+      overflow:hidden; margin-bottom:.5rem;
+    }
+    .lb-progress-bar { height:100%; background:var(--info); transition:width .15s; }
+    .lb-skipped {
+      margin-top:.55rem; padding-top:.45rem; border-top:1px dashed var(--border);
+      font-size:.66rem; color:var(--muted); font-family:ui-monospace,monospace;
+    }
+    .lb-skipped b { color:var(--warn); }
+    .lb-skipped details > summary {
+      cursor:pointer; list-style:none; color:var(--warn);
+      padding:.1rem 0; font-weight:600;
+      display:flex; align-items:center; gap:.4rem;
+    }
+    .lb-skipped details > summary::-webkit-details-marker { display:none; }
+    .lb-skipped details > summary::before {
+      content:"▸"; color:var(--muted); transition: transform .12s;
+      display:inline-block;
+    }
+    .lb-skipped details[open] > summary::before { transform: rotate(90deg); }
+    .lb-skipped details > summary:hover { color:#fcd34d; }
+    .lb-skipped .skip-list {
+      margin-top:.35rem; padding-left:1rem;
+      display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap:.2rem .6rem;
+    }
+    .lb-skipped .skip-row {
+      color:var(--muted); font-size:.64rem; line-height:1.4;
+    }
+    .lb-skipped .skip-row .skip-id {
+      color:var(--accent); font-weight:700; margin-right:.3rem;
+    }
+    .lb-skipped .skip-row .skip-status {
+      color:var(--warn); margin-right:.3rem;
+    }
+    .lb-skipped .skip-row .skip-note { color:var(--dim); }
+
+    /* modal */
+    .modal-overlay {
+      position:fixed; inset:0; background:rgba(0,0,0,.78);
+      display:none; align-items:flex-start; justify-content:center;
+      z-index:100; padding:2vh 2vw; overflow:auto;
+    }
+    .modal-overlay.open { display:flex; }
+    .modal {
+      background:var(--panel); border:1px solid var(--accent); border-radius:4px;
+      width:100%; max-width:1400px; max-height:96vh;
+      display:flex; flex-direction:column;
+      box-shadow:0 8px 40px rgba(0,0,0,.6);
+    }
+    .modal-head {
+      display:flex; align-items:center; gap:.9rem;
+      padding:.7rem 1rem .6rem;
+      background:var(--panel2); border-bottom:1px solid var(--border);
+      flex-shrink:0;
+    }
+    .modal-head .mtitle-wrap {
+      display:flex; flex-direction:column; gap:.15rem; min-width:0; flex:1;
+    }
+    .modal-head .mtitle-row {
+      display:flex; align-items:baseline; gap:.55rem; min-width:0;
+    }
+    .modal-head .mid {
+      font-family:ui-monospace,monospace; color:var(--accent);
+      font-weight:700; font-size:.78rem;
+      background:var(--bg); padding:.1rem .4rem; border-radius:3px;
+      flex-shrink:0;
+    }
+    .modal-head .mname {
+      color:#fff; font-size:1.02rem; font-weight:600;
+      letter-spacing:.005em;
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .modal-head .mmeta {
+      color:var(--muted); font-size:.66rem;
+      font-family:ui-monospace,monospace; letter-spacing:.02em;
+    }
+    .modal-head .mmeta b { color:var(--ink); font-weight:600; }
+    .modal-head .mmeta .sep { color:var(--dim); margin:0 .35rem; }
+    .modal-head .mhead-actions {
+      display:flex; gap:.35rem; flex-shrink:0; align-items:center;
+    }
+    .modal-head .mclose {
+      background:transparent; color:var(--ink);
+      border:1px solid var(--border); padding:.34rem .75rem; border-radius:3px;
+      cursor:pointer; font-weight:600; font-size:.72rem;
+      letter-spacing:.02em;
+      transition: border-color .12s, color .12s, background .12s;
+    }
+    .modal-head .mclose:hover { border-color:var(--info); color:#fff; }
+    .modal-head .mclose.action-primary {
+      background:var(--accent); color:#0a0e16; border-color:var(--accent);
+      font-weight:700;
+    }
+    .modal-head .mclose.action-primary:hover { filter:brightness(1.08); color:#0a0e16; }
+    .modal-head .mclose.action-tg {
+      background:transparent; color:#5fb6ff; border-color:#1a4a73;
+    }
+    .modal-head .mclose.action-tg:hover { background:#1a4a73; color:#fff; }
+    .modal-head .mclose.action-close { color:var(--muted); }
+    .modal-head .mclose.action-close:hover { border-color:var(--sell); color:var(--sell); }
+
+    .modal-body {
+      flex:1; overflow:auto; padding:.6rem .9rem;
+      display:flex; flex-direction:column; gap:.6rem; min-height:0;
+    }
+
+    /* INSPECT MODE — hide non-essential blocks, give chart full height */
+    .modal-body.inspect-mode .modal-metrics,
+    .modal-body.inspect-mode .modal-row-top > div > .chart-wrap:not(:first-child),
+    .modal-body.inspect-mode .modal-row-top .trade-pane,
+    .modal-body.inspect-mode .trade-list-wrap {
+      display:none !important;
+    }
+    .modal-body.inspect-mode .modal-row-top {
+      grid-template-columns: 1fr !important;
+    }
+    .modal-body.inspect-mode #priceChart {
+      height: calc(85vh - 200px) !important;
+      min-height: 500px;
+    }
+    .modal-body.inspect-mode .chart-hint,
+    .modal-body.inspect-mode .src-bar .mk-meta,
+    .modal-body.inspect-mode .marker-bar .mk-meta {
+      display:none;
+    }
+    #mInspectBtn.active {
+      background:var(--buy) !important;
+      border-color:var(--buy) !important;
+    }
+    .modal-row-top {
+      display:grid; grid-template-columns: 1fr 320px; gap:.6rem;
+    }
+    @media (max-width: 1000px) {
+      .modal-row-top { grid-template-columns: 1fr; }
+    }
+
+    .modal-metrics {
+      display:flex; flex-direction:column; gap:.45rem;
+      margin-bottom:.6rem;
+    }
+    .mm-row {
+      display:grid; gap:.4rem;
+    }
+    .mm-row.primary   { grid-template-columns: repeat(6, 1fr); }
+    .mm-row.secondary { grid-template-columns: repeat(10, 1fr); }
+    @media (max-width: 1200px) {
+      .mm-row.primary   { grid-template-columns: repeat(3, 1fr); }
+      .mm-row.secondary { grid-template-columns: repeat(5, 1fr); }
+    }
+    .mm-cell {
+      background:var(--bg); border:1px solid var(--border); border-radius:3px;
+      padding:.4rem .55rem;
+    }
+    .mm-cell .lbl {
+      font-size:.58rem; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.05em;
+      margin-bottom:.18rem; font-weight:600;
+    }
+    .mm-cell .val {
+      font-family:ui-monospace,monospace; font-size:.92rem;
+      font-weight:700; color:var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .mm-cell.primary {
+      padding:.55rem .7rem;
+      background: linear-gradient(180deg, var(--panel2), var(--bg));
+      border-color:#334155;
+    }
+    .mm-cell.primary .lbl { color:var(--ink); font-size:.6rem; }
+    .mm-cell.primary .val { font-size:1.15rem; letter-spacing:.005em; }
+    .mm-cell.secondary {
+      background:transparent; border-color:var(--border);
+      padding:.32rem .5rem;
+    }
+    .mm-cell.secondary .lbl { font-size:.55rem; }
+    .mm-cell.secondary .val { font-size:.78rem; font-weight:600; color:var(--muted); }
+    .mm-cell.secondary .val.pos { color:var(--buy); opacity:.85; }
+    .mm-cell.secondary .val.neg { color:var(--sell); opacity:.85; }
+    .mm-cell .val.pos { color:var(--buy); } .mm-cell .val.neg { color:var(--sell); }
+
+    .chart-wrap { background:var(--bg); border:1px solid var(--border);
+      border-radius:3px; }
+
+    /* Unified chart toolbar — tf + src + markers visually one band */
+    .tf-bar, .src-bar, .marker-bar {
+      padding:.3rem .65rem;
+      background:var(--panel2);
+      border-bottom:1px solid var(--border);
+    }
+    .tf-bar {
+      display:flex; gap:.25rem; align-items:center; flex-wrap:wrap;
+    }
+    /* Adjacent bars share visual band — remove redundant top border */
+    .tf-bar + .src-bar,
+    .tf-bar + .marker-bar,
+    .src-bar + .marker-bar {
+      border-top:none;
+    }
+    .tf-bar .tf-group {
+      display:flex; gap:2px; align-items:center;
+      padding-right:.65rem; margin-right:.4rem;
+      border-right:1px solid var(--border);
+    }
+    .tf-bar .tf-btn {
+      background:var(--bg); color:var(--muted); border:1px solid var(--border);
+      padding:.22rem .6rem; cursor:pointer; font-size:.65rem;
+      font-family:ui-monospace,monospace; text-transform:uppercase;
+      letter-spacing:.04em; border-radius:2px;
+    }
+    .tf-bar .tf-btn:hover { color:var(--ink); border-color:var(--info); }
+    .tf-bar .tf-btn.active {
+      background:var(--accent); color:#0a0e16; border-color:var(--accent);
+      font-weight:700;
+    }
+    .tf-bar .tf-btn.unavail { opacity:.4; text-decoration:line-through; }
+    .tf-bar .tf-meta {
+      margin-left:auto; font-size:.6rem; color:var(--muted);
+      font-family:ui-monospace,monospace;
+    }
+    .tf-warn { font-size:.62rem; color:var(--warn);
+      padding:.25rem .6rem; background:rgba(245,158,11,.08);
+      border-bottom:1px solid var(--border); font-family:ui-monospace,monospace; }
+    .coverage-banner {
+      font-size:.65rem; padding:.3rem .6rem;
+      border-bottom:1px solid var(--border); font-family:ui-monospace,monospace;
+    }
+    .coverage-banner.info { color:var(--info); background:rgba(96,165,250,.08); }
+    .coverage-banner.warn { color:var(--warn); background:rgba(245,158,11,.10); }
+
+    .marker-bar {
+      display:flex; gap:.6rem; align-items:center; padding:.3rem .6rem;
+      background:var(--panel2); border-bottom:1px solid var(--border);
+      font-size:.65rem; font-family:ui-monospace,monospace;
+      color:var(--muted); flex-wrap:wrap;
+    }
+    .marker-bar .mk-label {
+      text-transform:uppercase; letter-spacing:.05em; color:var(--muted);
+    }
+    .marker-bar .mk-sel {
+      background:var(--bg); color:var(--ink); border:1px solid var(--border);
+      padding:.15rem .4rem; border-radius:2px; font-size:.65rem;
+      font-family:ui-monospace,monospace;
+    }
+    .marker-bar .mk-chk { display:flex; gap:.25rem; align-items:center;
+      cursor:pointer; color:var(--ink); }
+    .marker-bar .mk-chk input { margin:0; cursor:pointer; }
+    .marker-bar .mk-meta { margin-left:auto; color:var(--accent); }
+
+    .src-bar {
+      display:flex; gap:.4rem; align-items:center; padding:.3rem .6rem;
+      background:rgba(167,139,250,.08);
+      border-bottom:1px solid var(--defer);
+      font-size:.65rem; font-family:ui-monospace,monospace;
+    }
+    .src-bar .mk-label { text-transform:uppercase; letter-spacing:.05em;
+      color:var(--defer); font-weight:700; }
+    .src-bar .src-btn {
+      background:var(--bg); color:var(--ink); border:1px solid var(--border);
+      padding:.2rem .55rem; cursor:pointer; font-size:.65rem;
+      font-family:ui-monospace,monospace; border-radius:2px;
+      text-transform:uppercase; letter-spacing:.04em;
+    }
+    .src-bar .src-btn:hover { border-color:var(--defer); }
+    .src-bar .src-btn.active {
+      background:var(--defer); color:#0a0e16; border-color:var(--defer);
+      font-weight:700;
+    }
+    .src-bar .mk-meta { margin-left:auto; color:var(--defer); font-style:italic; }
+
+    /* selected-trade inspector — structured card */
+    .selected-banner {
+      display:none;
+      padding:.55rem .8rem .6rem;
+      background: linear-gradient(180deg, var(--panel2), var(--panel));
+      border-bottom:1px solid var(--accent);
+      box-shadow: inset 3px 0 0 var(--accent);
+      font-family:ui-monospace,monospace;
+    }
+    .selected-banner.show { display:block; }
+
+    .sb-header {
+      display:flex; align-items:center; gap:.55rem;
+      margin-bottom:.45rem;
+      padding-bottom:.4rem;
+      border-bottom:1px dashed var(--border);
+    }
+    .sb-header .sb-chip {
+      padding:.2rem .55rem; border-radius:3px;
+      font-size:.62rem; font-weight:700; letter-spacing:.05em;
+      text-transform:uppercase;
+    }
+    .sb-header .sb-chip.buy  { background:var(--info); color:#0a0e16; }
+    .sb-header .sb-chip.sell { background:var(--sell); color:#fff; }
+    .sb-header .sb-trade-id {
+      font-size:.78rem; font-weight:700; color:#fff;
+    }
+    .sb-header .sb-leg {
+      color:var(--muted); font-size:.7rem; letter-spacing:.02em;
+    }
+    .sb-header .sb-outcome {
+      margin-left:.2rem; padding:.1rem .45rem;
+      font-size:.58rem; letter-spacing:.06em; font-weight:700;
+      border-radius:2px; text-transform:uppercase;
+      background:var(--bg); color:var(--accent); border:1px solid var(--accent);
+    }
+    .sb-header .sb-pnl {
+      margin-left:auto; font-weight:700; font-size:.85rem;
+    }
+    .sb-header .sb-pnl.pos { color:var(--buy); }
+    .sb-header .sb-pnl.neg { color:var(--sell); }
+    .sb-header .sb-clear {
+      background:transparent; color:var(--muted);
+      border:1px solid var(--border); padding:.22rem .55rem; border-radius:3px;
+      cursor:pointer; font-size:.6rem; font-family:ui-monospace,monospace;
+    }
+    .sb-header .sb-clear:hover { color:#fff; border-color:var(--sell); }
+
+    .sb-grid {
+      display:grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap:.35rem .85rem;
+    }
+    .sb-cell { display:flex; flex-direction:column; gap:.1rem; min-width:0; }
+    .sb-cell .lbl {
+      font-size:.55rem; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.06em; font-weight:600;
+    }
+    .sb-cell .val {
+      font-size:.78rem; color:var(--ink); font-weight:700;
+      font-variant-numeric: tabular-nums; white-space:nowrap;
+    }
+    .sb-cell .val.pos { color:var(--buy); }
+    .sb-cell .val.neg { color:var(--sell); }
+    .sb-cell .val.muted { color:var(--muted); font-weight:600; }
+    .sb-cell .sub {
+      font-size:.58rem; color:var(--dim); margin-top:.05rem;
+    }
+
+    .chart-hint {
+      padding:.28rem .7rem; font-size:.58rem; color:var(--dim);
+      background:transparent; border-bottom:1px solid var(--border);
+      font-family:ui-monospace,monospace; letter-spacing:.02em;
+    }
+    .chart-hint b { color:var(--muted); font-weight:600; }
+
+    /* trade R/R rectangle overlay (TradingView-style) */
+    .trade-overlay {
+      position:absolute; inset:0; pointer-events:none;
+      width:100%; height:100%; display:block;
+      z-index:10;
+    }
+    .trade-overlay text {
+      font-family:ui-monospace,monospace; font-size:10px; font-weight:700;
+      pointer-events:none; user-select:none;
+    }
+
+    /* trade hover tooltip — compact 2-col layout */
+    .trade-tooltip {
+      position:absolute; z-index:50; pointer-events:none;
+      background:var(--panel); border:1px solid var(--accent); border-radius:3px;
+      padding:.4rem .5rem; width:280px; max-height:340px; overflow:hidden;
+      box-shadow:0 6px 24px rgba(0,0,0,.7);
+      font-family:ui-monospace,monospace; font-size:.65rem;
+      color:var(--ink); display:none;
+    }
+    .trade-tooltip.show { display:block; }
+    .trade-tooltip .tt-head {
+      display:flex; justify-content:space-between; align-items:center;
+      gap:.4rem; margin-bottom:.3rem; padding-bottom:.2rem;
+      border-bottom:1px solid var(--border);
+    }
+    .trade-tooltip .tt-side {
+      font-weight:700; font-size:.7rem; padding:.05rem .35rem;
+      border-radius:2px; text-transform:uppercase;
+    }
+    .trade-tooltip .tt-side.long  { background:var(--info); color:#0a0e16; }
+    .trade-tooltip .tt-side.short { background:var(--sell); color:white; }
+    .trade-tooltip .tt-idx { color:var(--muted); font-size:.6rem; }
+    .trade-tooltip .tt-grid {
+      display:grid; grid-template-columns: auto 1fr auto 1fr;
+      column-gap:.5rem; row-gap:.15rem;
+    }
+    .trade-tooltip .tt-lbl {
+      color:var(--muted); font-size:.58rem; text-transform:uppercase;
+      letter-spacing:.04em; align-self:center;
+    }
+    .trade-tooltip .tt-val {
+      color:var(--ink); font-weight:700; text-align:right; font-size:.66rem;
+    }
+    .trade-tooltip .tt-val.pos { color:var(--buy); }
+    .trade-tooltip .tt-val.neg { color:var(--sell); }
+    .trade-tooltip .tt-val.stop   { color:var(--sell); }
+    .trade-tooltip .tt-val.target { color:var(--buy); }
+    .trade-tooltip .tt-outcome {
+      display:inline-block; padding:.02rem .3rem; border-radius:2px;
+      font-size:.55rem; font-weight:700; text-transform:uppercase;
+    }
+    .trade-tooltip .tt-outcome.target { background:var(--buy);  color:#0a0e16; }
+    .trade-tooltip .tt-outcome.stop   { background:var(--sell); color:white; }
+    .trade-tooltip .tt-outcome.time   { background:var(--dim);  color:var(--ink); }
+    .trade-tooltip .tt-foot {
+      margin-top:.25rem; padding-top:.2rem; border-top:1px dashed var(--border);
+      font-size:.55rem; color:var(--muted); line-height:1.4;
+    }
+    .trade-tooltip .tt-more {
+      margin-top:.3rem; padding:.2rem .3rem;
+      background:var(--bg); border:1px dashed var(--accent);
+      border-radius:2px; color:var(--accent);
+      font-size:.58rem; text-align:center;
+    }
+    /* trader-friendly summary + spread leg blocks */
+    .trade-tooltip .tt-summary {
+      font-size:.66rem; color:var(--ink); margin:.2rem 0 .3rem;
+      padding:.25rem .4rem; background:var(--bg); border-radius:2px;
+      border-left:2px solid var(--accent);
+    }
+    .trade-tooltip .tt-summary.pos { border-left-color:var(--buy); }
+    .trade-tooltip .tt-summary.neg { border-left-color:var(--sell); }
+    .trade-tooltip .tt-leg-block {
+      margin-top:.3rem; padding:.25rem .35rem;
+      background:var(--bg); border-radius:2px; border:1px solid var(--border);
+    }
+    .trade-tooltip .tt-leg-h {
+      font-size:.58rem; text-transform:uppercase; letter-spacing:.05em;
+      color:var(--muted); margin-bottom:.2rem;
+    }
+    .trade-tooltip .tt-buy  { color:var(--buy);  font-weight:700; }
+    .trade-tooltip .tt-sell { color:var(--sell); font-weight:700; }
+    .trade-tooltip .tt-total {
+      margin-top:.4rem; padding:.3rem .4rem;
+      background:var(--panel2); border-radius:2px;
+      font-size:.66rem; font-weight:700;
+    }
+    .trade-tooltip .tt-total.pos { color:var(--buy); }
+    .trade-tooltip .tt-total.neg { color:var(--sell); }
+    .chart-wrap { position:relative; }
+    .trade-tooltip { width:300px; }
+    .chart-head { padding:.4rem .7rem; font-size:.66rem;
+      text-transform:uppercase; letter-spacing:.06em; color:var(--muted);
+      border-bottom:1px solid var(--border); display:flex;
+      justify-content:space-between; align-items:center;
+      gap:.6rem; flex-wrap:wrap;
+      background:var(--panel);
+    }
+    .chart-head > div:first-child { font-weight:600; color:var(--ink); }
+    .chart-head .legend { display:flex; gap:.6rem;
+      font-family:ui-monospace,monospace; font-size:.6rem; color:var(--muted);
+      text-transform:none; letter-spacing:.02em;
+    }
+    .chart-head .legend span::before { content:"■"; margin-right:.2rem; }
+    .chart-head .chart-view-controls {
+      display:flex; gap:.3rem;
+    }
+    .chart-head .chart-view-btn {
+      background:var(--bg); color:var(--ink);
+      border:1px solid var(--border);
+      padding:.22rem .55rem; border-radius:3px; cursor:pointer;
+      font-size:.6rem; font-family:ui-monospace,monospace;
+      letter-spacing:.04em; font-weight:600;
+      text-transform:uppercase;
+      transition: border-color .12s, color .12s, background .12s;
+    }
+    .chart-head .chart-view-btn:hover:not(:disabled) {
+      border-color:var(--info); color:#fff;
+    }
+    .chart-head .chart-view-btn:disabled,
+    .chart-head .chart-view-btn.disabled {
+      opacity:.4; cursor:not-allowed;
+    }
+    .chart-head #gapBadge {
+      display:inline-flex; align-items:center; gap:.25rem;
+      margin-left:.45rem; padding:.1rem .45rem;
+      background: rgba(245,158,11,.15) !important;
+      color: var(--warn) !important;
+      border:1px solid var(--warn);
+      border-radius:3px;
+      font-size:.6rem !important; font-weight:600 !important;
+      cursor:help;
+    }
+    .legend .lg-candle { color:var(--ink); }
+    .legend .lg-eq     { color:var(--accent); }
+    .legend .lg-pos    { color:var(--info); }
+    #priceChart  { height:340px; }
+    #equityChart { height:140px; }
+    #ddChart     { height:90px; }
+    #rsChart     { height:90px; }
+
+    /* monthly heatmap */
+    .month-grid {
+      display:grid; grid-template-columns: repeat(6, 1fr); gap:3px;
+      font-family:ui-monospace,monospace; font-size:.66rem;
+    }
+    .month-cell {
+      background:var(--bg); padding:.35rem .25rem; border-radius:3px;
+      display:flex; flex-direction:column; align-items:center;
+      border:1px solid var(--border); gap:.1rem;
+      transition: transform .08s;
+    }
+    .month-cell:hover { transform:translateY(-1px); border-color:var(--info); }
+    .month-cell .m {
+      color:var(--muted); font-size:.55rem;
+      text-transform:uppercase; letter-spacing:.06em; font-weight:600;
+    }
+    .month-cell .r {
+      font-weight:700; font-variant-numeric: tabular-nums;
+      letter-spacing:.005em;
+    }
+    .month-cell.pos { background:rgba(52,211,153,.12); border-color:rgba(52,211,153,.5); }
+    .month-cell.neg { background:rgba(248,113,113,.12); border-color:rgba(248,113,113,.5); }
+    .month-cell .r.pos { color:var(--buy); }
+    .month-cell .r.neg { color:var(--sell); }
+
+    /* trade table extras */
+    .trade-toolbar {
+      display:flex; gap:.55rem; align-items:center; padding:.45rem .65rem;
+      background:var(--panel2); border-bottom:1px solid var(--border);
+      font-size:.7rem; flex-wrap:wrap;
+    }
+    .trade-toolbar > span {
+      font-size:.58rem; text-transform:uppercase; letter-spacing:.06em;
+      color:var(--muted); font-weight:600;
+    }
+    .trade-toolbar .filter-btns { display:flex; gap:.2rem; }
+    .trade-toolbar button {
+      background:var(--bg); color:var(--ink); border:1px solid var(--border);
+      padding:.25rem .6rem; border-radius:3px; cursor:pointer;
+      font-size:.65rem; font-family:ui-monospace,monospace;
+      letter-spacing:.02em;
+    }
+    .trade-toolbar button.active { background:var(--accent); color:#0a0e16;
+      border-color:var(--accent); font-weight:700; }
+    .trade-toolbar button:hover:not(.active) { border-color:var(--info); color:#fff; }
+    .trade-toolbar .spacer { flex:1; }
+    .trade-toolbar .csv-btn {
+      background:transparent; color:var(--buy);
+      font-weight:700; border-color:var(--buy);
+    }
+    .trade-toolbar .csv-btn:hover { background:var(--buy); color:#0a0e16; }
+    .trade-list-wrap th.sortable { cursor:pointer; user-select:none; }
+    .trade-list-wrap th.sortable:hover { color:var(--ink); }
+    .trade-list-wrap th .sort-mark { color:var(--accent); margin-left:.2rem; }
+
+    /* MAE/MFE inline bars */
+    .mfe-mae-bar {
+      display:inline-block; width:48px; height:6px; background:var(--border);
+      border-radius:1px; margin-right:.3rem; vertical-align:middle;
+      position:relative; overflow:hidden;
+    }
+    .mfe-mae-bar > span { display:block; height:100%; }
+    .mfe-mae-bar > span.mfe { background:var(--buy); }
+    .mfe-mae-bar > span.mae { background:var(--sell); }
+
+    .panel-title {
+      font-size:.6rem; text-transform:uppercase; letter-spacing:.07em;
+      color:var(--ink); margin:.6rem 0 .35rem;
+      padding-bottom:.2rem;
+      border-bottom:1px solid var(--border);
+      font-weight:700;
+    }
+
+    .trade-pane {
+      display:flex; flex-direction:column; gap:.4rem; min-height:0;
+    }
+    .trade-summary {
+      display:flex; flex-direction:column; gap:.55rem;
+      font-size:.7rem; font-family:ui-monospace,monospace;
+    }
+    .ts-group { display:flex; flex-direction:column; gap:.25rem; }
+    .ts-group-title {
+      font-size:.55rem; color:var(--muted); font-weight:700;
+      text-transform:uppercase; letter-spacing:.07em;
+      padding-bottom:.18rem; border-bottom:1px solid var(--border);
+    }
+    .ts-row { display:grid; grid-template-columns: repeat(2, 1fr); gap:.25rem; }
+    .ts-row > div {
+      background:var(--bg); border:1px solid var(--border);
+      padding:.32rem .45rem; border-radius:3px;
+      display:flex; flex-direction:column; gap:.1rem;
+    }
+    .ts-row .lbl, .trade-summary .lbl {
+      color:var(--muted); font-size:.55rem;
+      text-transform:uppercase; letter-spacing:.05em; font-weight:600;
+    }
+    .ts-row .val, .trade-summary .val {
+      color:var(--ink); font-weight:700; font-variant-numeric: tabular-nums;
+      font-size:.78rem;
+    }
+    .ts-row .val.pos, .trade-summary .val.pos { color:var(--buy); }
+    .ts-row .val.neg, .trade-summary .val.neg { color:var(--sell); }
+    .ts-full {
+      grid-column: 1 / -1;
+      background:var(--bg); border:1px solid var(--border);
+      padding:.4rem .5rem; border-radius:3px;
+    }
+    .ts-full .lbl {
+      color:var(--muted); font-size:.55rem;
+      text-transform:uppercase; letter-spacing:.05em; font-weight:600;
+    }
+    .ts-full .val { color:var(--ink); font-weight:700; font-size:.85rem;
+      font-variant-numeric: tabular-nums; }
+    .ts-full .val.pos { color:var(--buy); }
+    .ts-full .val.neg { color:var(--sell); }
+    .ts-full .val .sub {
+      color:var(--muted); font-size:.6rem; font-weight:400; margin-left:.35rem;
+    }
+    /* legacy default cell — kept for empty-trades fallback markup */
+    .trade-summary > div:not(.ts-group):not(.ts-full) {
+      background:var(--bg); border:1px solid var(--border); padding:.3rem .45rem;
+      border-radius:3px;
+    }
+
+    .trade-list-wrap {
+      background:var(--bg); border:1px solid var(--border);
+      border-radius:3px; overflow:auto; max-height:340px;
+    }
+    .trade-list-wrap .tl-head {
+      padding:.45rem .7rem; font-size:.65rem;
+      text-transform:uppercase; letter-spacing:.06em; color:var(--muted);
+      border-bottom:1px solid var(--border); background:var(--panel2);
+      display:flex; justify-content:space-between; align-items:center;
+      position:sticky; top:0; z-index:2; font-weight:600;
+    }
+    .trade-list-wrap .tl-head > div:first-child { color:var(--ink); }
+    .trade-list-wrap .tl-head > div:last-child {
+      text-transform:none; letter-spacing:.02em; font-weight:400;
+      color:var(--dim);
+    }
+    .trade-list-wrap .tl-head .tl-count { color:var(--accent);
+      font-family:ui-monospace,monospace; font-weight:700; }
+    .trade-list-wrap table { width:100%; border-collapse:collapse;
+      font-family:ui-monospace,monospace; font-size:.78rem; }
+    .trade-list-wrap th {
+      position:sticky; top:30px; background:var(--panel2); color:var(--muted);
+      text-transform:uppercase; font-size:.62rem; letter-spacing:.04em;
+      padding:.45rem .55rem; text-align:left; border-bottom:1px solid var(--border);
+      font-weight:600; z-index:1; white-space:nowrap;
+    }
+    .trade-list-wrap th.num { text-align:right; }
+    .trade-list-wrap td {
+      padding:.4rem .55rem; border-bottom:1px dotted var(--border);
+      white-space:nowrap;
+    }
+    .trade-list-wrap td.num { text-align:right; }
+    .trade-list-wrap tr.win    { border-left:2px solid var(--buy); }
+    .trade-list-wrap tr.loss   { border-left:2px solid var(--sell); }
+    .trade-list-wrap tr.active-trade { background:rgba(251,191,36,.12)!important;
+                                       outline:1px solid var(--accent); }
+    .outcome-chip {
+      display:inline-block; padding:.05rem .35rem; border-radius:2px;
+      font-size:.6rem; font-weight:700; text-transform:uppercase;
+      letter-spacing:.04em; font-family:ui-monospace,monospace;
+    }
+    .outcome-chip.target { background:var(--buy);   color:#0a0e16; }
+    .outcome-chip.stop   { background:var(--sell);  color:white; }
+    .outcome-chip.time   { background:var(--dim);   color:var(--ink); }
+    .stop-px   { color:var(--sell); }
+    .target-px { color:var(--buy); }
+    .rr-good { color:var(--buy); font-weight:700; }
+    .rr-bad  { color:var(--sell); font-weight:700; }
+    .trade-list-wrap tr:hover  { background:var(--panel2); }
+    .trade-list-wrap td.dir-long  { color:var(--buy); font-weight:700; }
+    .trade-list-wrap td.dir-short { color:var(--sell); font-weight:700; }
+    .trade-list-wrap td.num.pos { color:var(--buy); }
+    .trade-list-wrap td.num.neg { color:var(--sell); }
+    .trade-loading { padding:1.2rem; color:var(--muted); text-align:center;
+      font-style:italic; }
+    .modal-note {
+      font-size:.72rem; color:var(--defer);
+      padding:.5rem 1rem;
+      background: rgba(167,139,250,.06);
+      border-top:1px solid rgba(167,139,250,.25);
+      border-bottom:1px solid var(--border);
+      font-family:ui-monospace,monospace; letter-spacing:.01em;
+      display:flex; align-items:center; gap:.5rem;
+    }
+    .modal-note::before {
+      content:"NOTE"; font-size:.55rem; font-weight:700;
+      letter-spacing:.08em; padding:.1rem .4rem;
+      background:var(--defer); color:#0a0e16; border-radius:2px;
+      flex-shrink:0;
+    }
+
+    /* responsive: stack columns on narrow screens */
+    @media (max-width: 1000px) {
+      .modal-body { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="logo">CARVER <span>STRATEGY PAGER</span></div>
+  <div class="top-meta">
+    <span>units <b>{{ total_units }}</b></span>
+    <span>instrument <b id="instrumentLabel">{{ instrument_default }}</b></span>
+    <span>lookback <b>1Y</b></span>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="ctl-group ctl-context">
+    <label>Instrument</label>
+    <select id="instrument">
+      <option value="ES" selected>ES (S&P 500)</option>
+    </select>
+    <label>Lookback</label>
+    <input id="lookback" type="number" min="60" max="3650" value="365" style="width:72px;" title="Lookback (days)">
+  </div>
+
+  <div class="ctl-group ctl-filter">
+    <label>Search</label>
+    <input id="search" type="text" placeholder="name or id…" style="width:180px;">
+  </div>
+
+  <div class="ctl-group ctl-actions">
+    <span class="sel-count">Selected <b id="selCount">0</b></span>
+    <button id="clearSelected" class="quiet" title="Clear current selection">Clear Selection</button>
+    <button id="clearResults" class="quiet" title="Clear backtest results">Clear Results</button>
+    <button id="compareSelected" title="Compare selected strategies side-by-side">Compare</button>
+    <button id="runSelected" title="Run backtests for selected strategies">Run Selected</button>
+    <button id="runAll" class="primary" title="Run all runnable strategies and rank by Sharpe">Run All &amp; Rank</button>
+  </div>
+</div>
+
+<section class="lb-panel" id="leaderboard"></section>
+
+<div class="modal-overlay" id="compareModal" onclick="if(event.target===this) closeCompare()">
+  <div class="modal" style="max-width:1600px;">
+    <div class="modal-head">
+      <div class="mid">⚖ COMPARE</div>
+      <div class="mname" id="cmpTitle">— strategies selected</div>
+      <button class="mclose" onclick="closeCompare()">close ✕</button>
+    </div>
+    <div id="cmpBody" class="compare-grid"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="mtitle-wrap">
+        <div class="mtitle-row">
+          <span class="mid" id="mId">—</span>
+          <span class="mname" id="mName">—</span>
+        </div>
+        <div class="mmeta" id="mMeta">—</div>
+      </div>
+      <div class="mhead-actions">
+        <button class="mclose action-primary" id="mInspectBtn"
+                onclick="toggleInspectMode()" title="Maximize chart for trade inspection (i)">Inspect</button>
+        <button class="mclose action-tg"
+                onclick="sendTelegramFromModal()" title="Send latest signal via Telegram">Telegram</button>
+        <button class="mclose action-close" onclick="closeModal()" title="Close (Esc)">Close ✕</button>
+      </div>
+    </div>
+    <div id="mNote" class="modal-note" style="display:none;"></div>
+    <div class="modal-body" id="mBody">
+      <div class="modal-metrics" id="mMetrics"></div>
+      <div class="modal-row-top">
+        <div>
+          <div class="chart-wrap" style="margin-bottom:.5rem;">
+            <div class="chart-head">
+              <div>Price + Trade Markers
+                <span id="chartTfLabel" style="color:var(--accent);">(ES · 1d · NY)</span></div>
+              <div class="chart-view-controls">
+                <button id="chartFitBtn" class="chart-view-btn"
+                        onclick="focusSelectedTrade()"
+                        title="Center chart on the currently selected trade"
+                        disabled>Fit Selected</button>
+                <button id="chartResetBtn" class="chart-view-btn"
+                        onclick="resetChartView()"
+                        title="Reset chart to full range">Reset View</button>
+              </div>
+              <div class="legend">
+                <span class="lg-candle">candles</span>
+                <span class="lg-pos">▲ long</span>
+                <span style="color:var(--sell);">■ ▼ short</span>
+              </div>
+            </div>
+            <div class="tf-bar" id="tfBar"></div>
+            <div class="src-bar" id="srcBar" style="display:none;">
+              <span class="mk-label">chart source</span>
+              <button class="src-btn active" data-src="spread">spread (basis pts)</button>
+              <button class="src-btn"        data-src="underlying">ES underlying</button>
+              <span class="mk-meta" id="srcHint"></span>
+            </div>
+            <div class="chart-hint">
+              <b>Tip:</b> click any ▲ long / ▼ short marker to overlay entry · stop · target · exit.
+            </div>
+            <div class="marker-bar" id="markerBar">
+              <span class="mk-label">markers</span>
+              <select id="markerMode" class="mk-sel">
+                <option value="auto">auto (smart)</option>
+                <option value="all">all</option>
+                <option value="wins">wins only</option>
+                <option value="losses">losses only</option>
+                <option value="top20">top 20 by |ret|</option>
+                <option value="off">off</option>
+              </select>
+              <label class="mk-chk">
+                <input type="checkbox" id="markerLabels"> show labels
+              </label>
+              <label class="mk-chk">
+                <input type="checkbox" id="markerExits"> show exits
+              </label>
+              <span class="mk-meta" id="markerMeta"></span>
+            </div>
+            <div id="priceChart" style="position:relative;">
+              <svg id="tradeOverlay" class="trade-overlay"></svg>
+            </div>
+            <div class="trade-tooltip" id="tradeTooltip"></div>
+          </div>
+          <div class="chart-wrap" style="margin-bottom:.5rem;">
+            <div class="chart-head">
+              <div>Equity vs Buy-and-Hold Benchmark (base 1.0)</div>
+              <div class="legend">
+                <span class="lg-eq">strategy</span>
+                <span style="color:var(--muted);">■ buy-hold</span>
+              </div>
+            </div>
+            <div id="equityChart"></div>
+          </div>
+          <div class="chart-wrap" style="margin-bottom:.5rem;">
+            <div class="chart-head">
+              <div>Drawdown (%)</div>
+              <div class="legend"><span style="color:var(--sell);">■ underwater</span></div>
+            </div>
+            <div id="ddChart"></div>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-head">
+              <div>Rolling 60d Sharpe</div>
+              <div class="legend"><span style="color:var(--info);">■ rolling sharpe</span></div>
+            </div>
+            <div id="rsChart"></div>
+          </div>
+        </div>
+        <div class="trade-pane">
+          <div class="trade-summary" id="mTradeSummary"></div>
+          <div class="panel-title">Monthly Returns</div>
+          <div class="month-grid" id="mMonthGrid"></div>
+        </div>
+      </div>
+      <div class="trade-list-wrap">
+        <div class="tl-head">
+          <div>Trade Log <span class="tl-count" id="mTradeCount">—</span></div>
+          <div style="font-size:.6rem;">Click column header to sort · click Export CSV to download</div>
+        </div>
+        <div class="trade-toolbar">
+          <span style="color:var(--muted);">Filter</span>
+          <div class="filter-btns" id="mFilterBtns">
+            <button data-f="all"   class="active">All</button>
+            <button data-f="long">Long</button>
+            <button data-f="short">Short</button>
+            <button data-f="win">Wins</button>
+            <button data-f="loss">Losses</button>
+          </div>
+          <span class="spacer"></span>
+          <span id="mFilterCount" style="color:var(--muted);">— trades</span>
+          <button class="csv-btn" id="mCsvBtn">Export CSV</button>
+        </div>
+        <table id="mTradeTable">
+          <thead><tr>
+            <th class="sortable" data-k="idx">#</th>
+            <th class="sortable" data-k="entry_date">entry date</th>
+            <th class="sortable" data-k="direction">side</th>
+            <th class="sortable num" data-k="entry_price">entry $</th>
+            <th class="sortable num" data-k="stop_price">stop $</th>
+            <th class="sortable num" data-k="target_price">target $</th>
+            <th class="sortable num" data-k="rr_ratio">RR</th>
+            <th class="sortable" data-k="exit_date">exit date</th>
+            <th class="sortable num" data-k="exit_price">exit $</th>
+            <th class="sortable" data-k="outcome">outcome</th>
+            <th class="sortable num" data-k="bars">bars</th>
+            <th class="sortable num" data-k="return_pct">ret %</th>
+            <th class="sortable num" data-k="r_multiple">R</th>
+            <th class="sortable num" data-k="mfe_pct">MFE</th>
+            <th class="sortable num" data-k="mae_pct">MAE</th>
+            <th class="sortable num" data-k="efficiency">eff %</th>
+          </tr></thead>
+          <tbody><tr><td colspan="16" class="trade-loading">loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main>
+  <aside class="rail" id="rail"></aside>
+  <section class="grid-pane" id="grid"></section>
+</main>
+
+<!-- legacy hidden results pane kept for code that targets these ids -->
+<div id="results" style="display:none;"></div>
+<span id="resultsCount" style="display:none;"></span>
+
+<script>
+const FAMILIES = {{ families | tojson }};
+const HORIZON_CLASS = { short: "h-short", medium: "h-medium", long: "h-long",
+                        "cross-horizon": "h-medium" };
+const STATUS_BADGE = {
+  implemented: { cls: "b-impl",  label: "ready"    },
+  stub:        { cls: "b-stub",  label: "stub"     },
+  deferred:    { cls: "b-defer", label: "deferred" },
+};
+
+let activeFamily = "ALL";
+let selected = new Set();
+let search = "";
+let lastResults = {};      // id → {unit, data}  (from /backtest)
+let lastDetails = {};      // id → detail data    (from /detail, lazy)
+let lbSortKey = "sharpe";
+let cardSort = "default";  // default | sharpe | return | winrate | name
+let viewMode = "grid";     // grid | list
+let perfFilter = "all";    // all | profitable | sh1 | wr50
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function el(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const k in attrs) {
+    if (k === "class")     n.className = attrs[k];
+    else if (k === "html") n.innerHTML = attrs[k];
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), attrs[k]);
+    else                   n.setAttribute(k, attrs[k]);
+  }
+  for (const c of children) {
+    if (c == null) continue;
+    n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  }
+  return n;
+}
+
+function renderRail() {
+  const rail = document.getElementById("rail");
+  rail.innerHTML = "";
+
+  // Filter list
+  const total = FAMILIES.reduce((s, f) => s + f.units.length, 0);
+  const filterSec = el("div", { class: "rail-section" });
+  filterSec.appendChild(el("div", { class: "rail-h" }, "Filter by Family"));
+  filterSec.appendChild(makeRailItem("ALL", "All Strategies", total, 0));
+  for (const fam of FAMILIES) {
+    filterSec.appendChild(makeRailItem(fam.key, fam.label, fam.units.length, fam.tier));
+  }
+  rail.appendChild(filterSec);
+
+  // Sort
+  const sortSec = el("div", { class: "rail-section rail-controls" });
+  sortSec.appendChild(el("div", { class: "rail-h" }, "Sort Cards"));
+  const sortSel = el("select", { id: "cardSort" });
+  for (const [v, lbl] of [
+    ["default",  "default (by family)"],
+    ["sharpe",   "sharpe ↓"],
+    ["return",   "total return ↓"],
+    ["winrate",  "win rate ↓"],
+    ["name",     "name A→Z"],
+  ]) {
+    const o = el("option", { value: v }, lbl);
+    if (v === cardSort) o.selected = true;
+    sortSel.appendChild(o);
+  }
+  sortSel.addEventListener("change", (e) => { cardSort = e.target.value; renderGrid(); });
+  sortSec.appendChild(sortSel);
+  rail.appendChild(sortSec);
+
+  // View toggle
+  const viewSec = el("div", { class: "rail-section" });
+  viewSec.appendChild(el("div", { class: "rail-h" }, "View Mode"));
+  const vt = el("div", { class: "rail-view-toggle" });
+  for (const [v, lbl] of [["grid", "▦ grid"], ["list", "☰ list"]]) {
+    const b = el("button", {
+      class: viewMode === v ? "active" : "",
+      onclick: () => { viewMode = v; renderRail(); renderGrid(); },
+    }, lbl);
+    vt.appendChild(b);
+  }
+  viewSec.appendChild(vt);
+  rail.appendChild(viewSec);
+
+  // Shortcuts
+  const sc = el("div", { class: "rail-shortcuts" });
+  sc.innerHTML = `<b style="color:var(--muted);">SHORTCUTS</b><br>
+    <kbd>/</kbd> search · <kbd>r</kbd> run all<br>
+    <kbd>c</kbd> clear · <kbd>esc</kbd> close · <kbd>v</kbd> view`;
+  rail.appendChild(sc);
+}
+
+function makeRailItem(key, label, count, tier) {
+  const isActive = key === activeFamily;
+  const item = el("div", {
+    class: "rail-item" + (isActive ? " active" : ""),
+    onclick: () => { activeFamily = key; renderRail(); renderGrid(); },
+  });
+  const left = el("div");
+  if (tier > 0) {
+    const dot = el("span", { class: "tier-dot t" + tier });
+    left.appendChild(dot);
+  }
+  left.appendChild(document.createTextNode(label));
+  item.appendChild(left);
+  item.appendChild(el("span", { class: "count" }, String(count)));
+  return item;
+}
+
+function unitVisible(u, famKey) {
+  if (activeFamily !== "ALL" && famKey !== activeFamily) return false;
+  if (search) {
+    const q = search.toLowerCase();
+    if (!(u.id.toLowerCase().includes(q) || u.name.toLowerCase().includes(q))) return false;
+  }
+  // perf filter — only applies when a result exists OR the filter is "all"
+  if (perfFilter !== "all") {
+    const r = lastResults[u.id]?.data;
+    if (!r || r.status !== "ok") return false;
+    if (perfFilter === "profitable" && !(r.total_return > 0)) return false;
+    if (perfFilter === "sh1"        && !(r.sharpe       > 1)) return false;
+    if (perfFilter === "wr50"       && !(r.win_rate     >= 0.5)) return false;
+  }
+  return true;
+}
+
+function okResultsCount() {
+  return Object.values(lastResults).filter(r => r.data.status === "ok").length;
+}
+
+function renderQuickStats() {
+  const rows = Object.values(lastResults).filter(r => r.data.status === "ok");
+  if (!rows.length) return null;
+  const ret = rows.map(r => r.data.total_return);
+  const sh  = rows.map(r => r.data.sharpe);
+  const wr  = rows.map(r => r.data.win_rate);
+  const profitable = rows.filter(r => r.data.total_return > 0).length;
+  const bestId = rows.reduce((b, r) => r.data.sharpe > b.data.sharpe ? r : b).unit.id;
+  const worstId = rows.reduce((b, r) => r.data.sharpe < b.data.sharpe ? r : b).unit.id;
+  const avgRet = ret.reduce((s, v) => s + v, 0) / ret.length * 100;
+  const bestRet = Math.max(...ret) * 100;
+  const worstDD = Math.min(...rows.map(r => r.data.max_drawdown)) * 100;
+  const avgWr  = wr.reduce((s, v) => s + v, 0) / wr.length * 100;
+  const totalTrades = rows.reduce((s, r) => s + (r.data.n_trades || 0), 0);
+
+  const wrap = el("div", { class: "quickstats" });
+  wrap.appendChild(el("div", { class: "qs-title" }, "Run Summary"));
+
+  const groups = [
+    // Counts group
+    [
+      ["Ran",        rows.length + " strategies",           ""],
+      ["Profitable", `${profitable} / ${rows.length}`,
+                     profitable * 2 >= rows.length ? "pos" : "neg"],
+      ["Total Trades", String(totalTrades),                  ""],
+    ],
+    // Sharpe group
+    [
+      ["Best Sharpe",  bestId + " " + Math.max(...sh).toFixed(2),  "pos"],
+      ["Worst Sharpe", worstId + " " + Math.min(...sh).toFixed(2), "neg"],
+    ],
+    // Returns group
+    [
+      ["Best Return", "+" + bestRet.toFixed(1) + "%",        "pos"],
+      ["Avg Return",  (avgRet >= 0 ? "+" : "") + avgRet.toFixed(1) + "%",
+                      avgRet >= 0 ? "pos" : "neg"],
+    ],
+    // Risk group
+    [
+      ["Worst DD",     worstDD.toFixed(1) + "%",             "neg"],
+      ["Avg Win Rate", avgWr.toFixed(0) + "%",               avgWr >= 50 ? "pos" : "neg"],
+    ],
+  ];
+
+  for (const grp of groups) {
+    const g = el("div", { class: "qs-group" });
+    for (const [l, v, c] of grp) {
+      const cell = el("div", { class: "qs-cell" });
+      cell.appendChild(el("div", { class: "lbl" }, l));
+      cell.appendChild(el("div", { class: "val " + (c || "") }, v));
+      g.appendChild(cell);
+    }
+    wrap.appendChild(g);
+  }
+  return wrap;
+}
+
+function renderChips() {
+  const have = okResultsCount() > 0;
+  if (!have) return null;
+  const wrap = el("div", { class: "chips" });
+  wrap.appendChild(el("span", { class: "label" }, "performance filter:"));
+  for (const [v, lbl] of [
+    ["all",         "all"],
+    ["profitable",  "profitable only"],
+    ["sh1",         "sharpe ≥ 1"],
+    ["wr50",        "win rate ≥ 50%"],
+  ]) {
+    const c = el("span", {
+      class: "chip" + (perfFilter === v ? " active" : ""),
+      onclick: () => { perfFilter = v; renderGrid(); },
+    }, lbl);
+    wrap.appendChild(c);
+  }
+  return wrap;
+}
+
+function rankMap() {
+  // Map of strategy id → rank (1-based) by sharpe descending among ok results.
+  const rows = Object.values(lastResults).filter(r => r.data.status === "ok");
+  rows.sort((a, b) => (b.data.sharpe || 0) - (a.data.sharpe || 0));
+  const m = {};
+  rows.forEach((r, i) => { m[r.unit.id] = i + 1; });
+  return m;
+}
+
+function familyStats(famKey) {
+  const rows = Object.values(lastResults).filter(r =>
+    r.data.status === "ok" && r.unit.family === famKey);
+  if (!rows.length) return null;
+  const avgSh = rows.reduce((s, r) => s + r.data.sharpe, 0) / rows.length;
+  const avgRet = rows.reduce((s, r) => s + r.data.total_return, 0) / rows.length * 100;
+  const wins = rows.filter(r => r.data.total_return > 0).length;
+  return { avgSh, avgRet, wins, n: rows.length };
+}
+
+function renderGrid() {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  window._rankCache = null;
+
+  const qs = renderQuickStats();
+  if (qs) grid.appendChild(qs);
+  const chips = renderChips();
+  if (chips) grid.appendChild(chips);
+
+  if (cardSort !== "default" || activeFamily !== "ALL") {
+    // Flat list with sort
+    let units = FAMILIES.flatMap(f =>
+      f.units.filter(u => unitVisible(u, f.key)).map(u => ({ unit: u, fam: f })));
+    units = sortUnitsByKey(units, cardSort);
+    if (!units.length) {
+      grid.innerHTML = '<div style="color:var(--dim); padding:2rem; text-align:center;">no strategies match filter</div>';
+      return;
+    }
+    const head = el("div", { class: "family-head" },
+      el("div", { class: "family-title" },
+         activeFamily === "ALL" ? "All Strategies" : units[0].fam.label),
+      el("div", { class: "family-meta" },
+         units.length + " unit" + (units.length === 1 ? "" : "s") +
+         " · sort: " + cardSort),
+    );
+    grid.appendChild(head);
+    const cards = el("div", { class: "card-grid " + viewMode });
+    if (viewMode === "list") cards.appendChild(listHeader());
+    for (const { unit } of units) cards.appendChild(renderCard(unit));
+    grid.appendChild(cards);
+    return;
+  }
+
+  // Default: group by family
+  for (const fam of FAMILIES) {
+    const visUnits = fam.units.filter(u => unitVisible(u, fam.key));
+    if (!visUnits.length) continue;
+    const block = el("div", { class: "family-block" });
+    const head = el("div", { class: "family-head" },
+      el("div", { class: "family-title" }, fam.label),
+      el("div", { class: "family-tier" }, "TIER " + fam.tier),
+      el("div", { class: "family-meta" },
+         visUnits.length + " unit" + (visUnits.length === 1 ? "" : "s")),
+    );
+    const fs = familyStats(fam.key);
+    if (fs) {
+      const stats = el("div", { class: "family-stats" });
+      const shCls = fs.avgSh >= 0 ? "pos" : "neg";
+      const rtCls = fs.avgRet >= 0 ? "pos" : "neg";
+      stats.innerHTML = `
+        <div class="fs-item">avg sharpe <b class="${shCls}">${fs.avgSh.toFixed(2)}</b></div>
+        <div class="fs-item">avg return <b class="${rtCls}">${(fs.avgRet>=0?"+":"")+fs.avgRet.toFixed(1)}%</b></div>
+        <div class="fs-item">profitable <b>${fs.wins}/${fs.n}</b></div>`;
+      head.appendChild(stats);
+    }
+    block.appendChild(head);
+    const cards = el("div", { class: "card-grid " + viewMode });
+    if (viewMode === "list") cards.appendChild(listHeader());
+    for (const u of visUnits) cards.appendChild(renderCard(u));
+    block.appendChild(cards);
+    grid.appendChild(block);
+  }
+}
+
+function sortUnitsByKey(items, key) {
+  const getRes = (uid) => lastResults[uid]?.data;
+  const cmpDesc = (a, b) => b - a;
+  switch (key) {
+    case "sharpe":
+      return items.sort((a, b) =>
+        cmpDesc(getRes(a.unit.id)?.sharpe ?? -999, getRes(b.unit.id)?.sharpe ?? -999));
+    case "return":
+      return items.sort((a, b) =>
+        cmpDesc(getRes(a.unit.id)?.total_return ?? -999,
+                getRes(b.unit.id)?.total_return ?? -999));
+    case "winrate":
+      return items.sort((a, b) =>
+        cmpDesc(getRes(a.unit.id)?.win_rate ?? -1,
+                getRes(b.unit.id)?.win_rate ?? -1));
+    case "name":
+      return items.sort((a, b) => a.unit.name.localeCompare(b.unit.name));
+    default:
+      return items;
+  }
+}
+
+function listHeader() {
+  const h = el("div", { class: "card list-header",
+    style: "background:var(--panel2); color:var(--muted); font-size:.6rem; " +
+           "text-transform:uppercase; letter-spacing:.04em; cursor:default;" });
+  h.innerHTML = `
+    <div class="ls-id">id</div>
+    <div class="ls-name">name</div>
+    <div class="ls-fam">family</div>
+    <div class="ls-num">ret %</div>
+    <div class="ls-num">sharpe</div>
+    <div class="ls-num">dd %</div>
+    <div class="ls-num">wr %</div>
+    <div></div>`;
+  return h;
+}
+
+function sparklineSVG(points, width = 100, height = 36) {
+  if (!points || !points.length) return null;
+  const vals = points.map(p => p.value);
+  const mn = Math.min(...vals), mx = Math.max(...vals);
+  const range = mx - mn || 1;
+  const step = width / (points.length - 1 || 1);
+  const ys = vals.map(v => height - ((v - mn) / range) * height);
+  let d = `M0,${ys[0].toFixed(1)}`;
+  for (let i = 1; i < ys.length; i++) d += ` L${(i*step).toFixed(1)},${ys[i].toFixed(1)}`;
+  const last = vals[vals.length - 1];
+  const first = vals[0];
+  const isUp = last >= first;
+  const color     = isUp ? "#34d399" : "#f87171";
+  const fillColor = isUp ? "rgba(52,211,153,.18)" : "rgba(248,113,113,.18)";
+  const area = d + ` L${width},${height} L0,${height} Z`;
+  // baseline at first value
+  const baselineY = ys[0].toFixed(1);
+  const endX = (width - 1).toFixed(1);
+  const endY = ys[ys.length - 1].toFixed(1);
+  // pct change end-to-end
+  const pct = ((last / first - 1) * 100).toFixed(1);
+  const svg = `
+    <svg class="card-spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
+      <line x1="0" y1="${baselineY}" x2="${width}" y2="${baselineY}"
+            stroke="#1e293b" stroke-width=".5" stroke-dasharray="2,2"/>
+      <path d="${area}" fill="${fillColor}" stroke="none"/>
+      <path d="${d}" stroke="${color}" stroke-width="1.5" fill="none"/>
+      <circle cx="${endX}" cy="${endY}" r="2" fill="${color}"/>
+    </svg>`;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = svg;
+  return wrap.firstElementChild;
+}
+
+function renderCard(u) {
+  const result = lastResults[u.id]?.data;
+  const hasOk = result && result.status === "ok";
+  const cls = ["card"];
+  if (selected.has(u.id)) cls.push("selected");
+  if (hasOk) {
+    cls.push("has-result");
+    cls.push(result.total_return >= 0 ? "pos" : "neg");
+  }
+
+  // ── LIST VIEW row layout ──────────────────────────────────────────────────
+  if (viewMode === "list") {
+    const card = el("div", {
+      class: cls.join(" "),
+      style: "cursor:pointer;",
+      onclick: (e) => {
+        if (e.target.tagName === "BUTTON") return;
+        if (hasOk) openDetail(u);
+      },
+    });
+    const isOps = u.family === "ops";
+    const isDef = u.status === "deferred";
+    const btnLabel = isDef ? "deferred" : isOps ? "policy" : "▶ run";
+    const btnCls   = "ls-run" + (isDef ? " deferred" : isOps ? " ops" : "");
+    const sign = (v) => v == null ? "dim" : v > 0 ? "pos" : v < 0 ? "neg" : "";
+    const r = result;
+    card.appendChild(el("div", { class: "ls-id" }, u.id));
+    card.appendChild(el("div", { class: "ls-name", title: u.name }, u.name));
+    card.appendChild(el("div", { class: "ls-fam" }, u.family.replace("_"," ")));
+    card.appendChild(el("div", {
+      class: "ls-num " + (hasOk ? sign(r.total_return) : "dim"),
+      html: hasOk ? (r.total_return >= 0 ? "+" : "") + (r.total_return*100).toFixed(1) + "%" : "—",
+    }));
+    card.appendChild(el("div", {
+      class: "ls-num " + (hasOk ? sign(r.sharpe) : "dim"),
+      html: hasOk ? r.sharpe.toFixed(2) : "—",
+    }));
+    card.appendChild(el("div", {
+      class: "ls-num neg",
+      html: hasOk ? (r.max_drawdown*100).toFixed(1) + "%" : "—",
+    }));
+    card.appendChild(el("div", {
+      class: "ls-num",
+      html: hasOk ? (r.win_rate*100).toFixed(0) + "%" : "—",
+    }));
+    card.appendChild(el("button", {
+      class: btnCls,
+      onclick: (e) => { e.stopPropagation(); runBacktest(u); },
+    }, btnLabel));
+    return card;
+  }
+
+  // ── GRID VIEW (card) ──────────────────────────────────────────────────────
+  const card = el("div", { class: cls.join(" ") });
+
+  // Rank badge for top-3 by sharpe
+  const ranks = window._rankCache || (window._rankCache = rankMap());
+  const rank = ranks[u.id];
+  if (rank && rank <= 3) {
+    const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : "🥉";
+    card.appendChild(el("div", { class: "rank-badge r" + rank,
+      title: "rank #" + rank + " by sharpe" }, medal));
+  }
+
+  const cb = el("input", {
+    class: "card-check", type: "checkbox",
+    title: "Select for batch run",
+    onclick: (e) => e.stopPropagation(),
+    onchange: (e) => {
+      if (e.target.checked) selected.add(u.id); else selected.delete(u.id);
+      card.classList.toggle("selected", e.target.checked);
+      document.getElementById("selCount").textContent = String(selected.size);
+    },
+  });
+  cb.checked = selected.has(u.id);
+
+  const sb = STATUS_BADGE[u.status] || STATUS_BADGE.stub;
+  const head = el("div", { class: "card-head" },
+    cb,
+    el("div", { class: "card-id" }, u.id),
+    el("div", { class: "card-name", title: u.name }, u.name),
+    el("span", { class: "badge in-head " + sb.cls }, sb.label),
+  );
+
+  // Compact meta line: "Family · T{tier} · {horizon} [· overlay]"
+  const familyLabel = u.family.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  const meta = el("div", { class: "card-meta" });
+  meta.appendChild(el("span", { class: "family" }, familyLabel));
+  meta.appendChild(el("span", { class: "sep" }, "·"));
+  meta.appendChild(el("span", { class: "tier" }, "T" + u.tier));
+  meta.appendChild(el("span", { class: "sep" }, "·"));
+  meta.appendChild(el("span", { class: "horizon " + (HORIZON_CLASS[u.horizon] || "") }, u.horizon));
+  if (u.is_overlay) {
+    meta.appendChild(el("span", { class: "sep" }, "·"));
+    meta.appendChild(el("span", {
+      class: "overlay",
+      title: "Overlay of: " + u.overlay_of.join(", "),
+    }, "overlay"));
+  }
+
+  card.appendChild(head);
+  card.appendChild(meta);
+  card.appendChild(el("div", { class: "card-desc" }, u.description));
+  if (u.note) {
+    card.appendChild(el("div", { class: "card-note" }, u.note));
+  }
+
+  // Inline result strip + sparkline (when we have data)
+  if (hasOk) {
+    const ret = result.total_return;
+    const sh  = result.sharpe;
+    const strip = el("div", { class: "card-result" });
+    strip.appendChild(el("div", {
+      class: "ret " + (ret >= 0 ? "pos" : "neg"),
+    }, (ret >= 0 ? "+" : "") + (ret*100).toFixed(1) + "%"));
+    strip.appendChild(el("div", {
+      class: "sh " + (sh >= 0 ? "pos" : "neg"),
+    }, "Sh " + sh.toFixed(2)));
+    strip.appendChild(el("div", { class: "sh", style: "color:var(--muted);" },
+      "wr " + (result.win_rate*100).toFixed(0) + "%"));
+    card.appendChild(strip);
+
+    const detail = lastDetails[u.id];
+    if (detail && detail.equity && detail.equity.length) {
+      const spark = sparklineSVG(detail.equity);
+      if (spark) card.appendChild(spark);
+    }
+    // Make card clickable to open modal
+    card.style.cursor = "pointer";
+    card.addEventListener("click", (e) => {
+      if (e.target.tagName === "BUTTON" || e.target.tagName === "INPUT") return;
+      openDetail(u);
+    });
+  }
+
+  const isOps = u.family === "ops";
+  const isDef = u.status === "deferred";
+  const btnLabel = isDef ? "Run Anyway"
+                  : isOps ? "Inspect Policy"
+                  : hasOk ? "Re-run" : "Backtest";
+  const btnCls = "btn-run" + (hasOk || isOps || isDef ? "" : " primary")
+                            + (isDef ? " deferred" : isOps ? " ops" : "");
+
+  const actions = el("div", { class: "card-actions" },
+    el("button", {
+      class: btnCls,
+      title: isDef ? "Strategy deferred — run with caution"
+            : isOps ? "Operational policy unit"
+            : "Run backtest with current Instrument and Lookback",
+      onclick: (e) => { e.stopPropagation(); runBacktest(u); },
+    }, btnLabel),
+    hasOk ? el("button", {
+      class: "btn-run icon primary",
+      style: "background:var(--accent); border-color:var(--accent); color:#0a0e16;",
+      title: "Inspect performance and trade chart",
+      onclick: (e) => { e.stopPropagation(); openDetail(u); },
+    }, "Detail") : null,
+    hasOk ? el("button", {
+      class: "btn-run icon",
+      style: "color:#5fb6ff; border-color:#1a4a73;",
+      title: "Send latest trade signal via Telegram",
+      onclick: (e) => { e.stopPropagation(); sendTelegramSignal(u.id); },
+    }, "TG") : null,
+  );
+  card.appendChild(actions);
+  return card;
+}
+
+async function sendTelegramSignal(strategyId, tradeIdx) {
+  const instrument = document.getElementById("instrument").value;
+  const lookback   = parseInt(document.getElementById("lookback").value, 10) || 365;
+  try {
+    const r = await fetch("/api/strategies/telegram/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        strategy_id: strategyId, instrument, lookback_days: lookback,
+        trade_idx: tradeIdx,
+      }),
+    });
+    const data = await r.json();
+    if (data.sent) {
+      _toast(`✅ Telegram sent — ${strategyId} trade #${data.trade_idx}`, "ok");
+    } else if (!data.configured) {
+      _toast("⚠ Telegram not configured — set TG_BOT_TOKEN + TG_CHAT_ID", "warn");
+    } else {
+      _toast(`❌ ${strategyId}: ${data.note || data.status}`, "err");
+    }
+  } catch (e) {
+    _toast(`❌ telegram error: ${e}`, "err");
+  }
+}
+
+function toggleInspectMode() {
+  const body = document.getElementById("mBody");
+  const btn  = document.getElementById("mInspectBtn");
+  const on = body.classList.toggle("inspect-mode");
+  btn.classList.toggle("active", on);
+  btn.textContent = on ? "↩ Exit Inspect" : "🔍 Inspect";
+  // LWC chart needs explicit resize after container size changes.
+  // CRITICAL: do NOT call fitContent — that resets the time scale and
+  // obliterates any active trade-focus zoom. Re-apply the focus zoom if
+  // a trade is selected so its viewport survives the toggle.
+  setTimeout(() => {
+    if (_priceChart) {
+      const el = document.getElementById("priceChart");
+      _priceChart.resize(el.clientWidth, el.clientHeight);
+    }
+    if (_selectedTradeForOverlay?.trade) {
+      highlightTradeOnChart(_selectedTradeForOverlay.trade);
+    } else {
+      // No trade selected → safe to fit all candles into the new viewport.
+      if (_priceChart) _priceChart.timeScale().fitContent();
+      redrawTradeOverlay();
+    }
+  }, 100);
+}
+
+function sendTelegramFromModal() {
+  if (!_currentDetail) return;
+  // If a trade row is currently selected (active-trade class), send that one;
+  // otherwise send the latest.
+  const sel = document.querySelector("tr.active-trade[data-trade-idx]");
+  const tradeIdx = sel ? parseInt(sel.getAttribute("data-trade-idx"), 10) : null;
+  sendTelegramSignal(_currentDetail.strategy_id, tradeIdx);
+}
+
+function _toast(msg, kind) {
+  let bar = document.getElementById("toastBar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "toastBar";
+    bar.style.cssText = "position:fixed; bottom:1rem; right:1rem; z-index:200; " +
+      "display:flex; flex-direction:column; gap:.3rem; max-width:380px;";
+    document.body.appendChild(bar);
+  }
+  const t = document.createElement("div");
+  t.style.cssText = "padding:.55rem .8rem; border-radius:3px; font-size:.78rem; " +
+    "font-family:ui-monospace,monospace; box-shadow:0 4px 14px rgba(0,0,0,.5); " +
+    "border-left:3px solid " +
+    (kind === "ok" ? "#34d399" : kind === "warn" ? "#fbbf24" : "#f87171") +
+    "; background:#0e1320; color:#cbd5e1;";
+  t.textContent = msg;
+  bar.appendChild(t);
+  setTimeout(() => t.remove(), 4500);
+}
+
+async function runBacktest(unit, opts = {}) {
+  const instrument = document.getElementById("instrument").value;
+  const lookback   = parseInt(document.getElementById("lookback").value, 10) || 365;
+  flagCardRunning(unit.id);
+  try {
+    const r = await fetch("/api/strategies/backtest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ strategy_id: unit.id, instrument, lookback_days: lookback }),
+    });
+    const data = await r.json();
+    lastResults[unit.id] = { unit, data };
+    renderGrid();
+    renderLeaderboard();
+    // Lazy detail fetch for sparkline (don't block return)
+    if (data.status === "ok" && !opts.silent) {
+      fetch("/api/strategies/detail", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ strategy_id: unit.id, instrument, lookback_days: lookback }),
+      }).then(r => r.json()).then(detail => {
+        lastDetails[unit.id] = detail;
+        renderGrid();
+      }).catch(() => {});
+    }
+    return data;
+  } catch (e) {
+    const data = { strategy_id: unit.id, status: "error", note: String(e) };
+    lastResults[unit.id] = { unit, data };
+    renderGrid();
+    return data;
+  }
+}
+
+function flagCardRunning(uid) {
+  const cards = document.querySelectorAll(".card");
+  for (const c of cards) {
+    const idEl = c.querySelector(".card-id, .ls-id");
+    if (idEl && idEl.textContent === uid) {
+      c.style.opacity = "0.6";
+      const btn = c.querySelector(".btn-run, .ls-run");
+      if (btn) btn.textContent = "running…";
+      break;
+    }
+  }
+}
+
+async function runAllAndRank() {
+  const btn = document.getElementById("runAll");
+  btn.disabled = true;
+  const origLabel = btn.textContent;
+  const allUnits = FAMILIES.flatMap(f => f.units)
+                           .filter(u => u.family !== "ops");
+  lastResults = {};
+  lastDetails = {};
+  ensureLeaderboard(true);
+  const progressBar = document.getElementById("lbProgressBar");
+  let done = 0;
+  const instrument = document.getElementById("instrument").value;
+  const lookback   = parseInt(document.getElementById("lookback").value, 10) || 365;
+
+  for (const u of allUnits) {
+    btn.textContent = `running ${u.id}…`;
+    await runBacktest(u, { silent: true });
+    done++;
+    if (progressBar) progressBar.style.width = (done / allUnits.length * 100).toFixed(0) + "%";
+    const lbl = document.getElementById("lbProgressLabel");
+    if (lbl) lbl.textContent = `${done}/${allUnits.length}`;
+  }
+  btn.disabled = false;
+  btn.textContent = origLabel;
+  // Auto-switch to sharpe sort so winners surface first
+  cardSort = "sharpe";
+  renderRail();
+  renderGrid();
+  renderLeaderboard();
+
+  // Background: fetch details for sparklines (parallel, after main run)
+  const okUnits = allUnits.filter(u => lastResults[u.id]?.data?.status === "ok");
+  Promise.all(okUnits.map(u =>
+    fetch("/api/strategies/detail", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ strategy_id: u.id, instrument, lookback_days: lookback }),
+    }).then(r => r.json()).then(d => { lastDetails[u.id] = d; }).catch(() => {})
+  )).then(() => renderGrid());
+}
+
+// Legacy helpers retained for compatibility (right results pane removed).
+function pushRunningCard() {}
+function replaceResultCard() {}
+function updateResultsCount() {}
+
+function fmtPct(v) {
+  if (v == null) return "—";
+  return (v * 100).toFixed(2) + "%";
+}
+function fmtNum(v, d = 2) {
+  if (v == null) return "—";
+  return Number(v).toFixed(d);
+}
+function fmtInt(v) {
+  if (v == null) return "—";
+  return String(v);
+}
+function signClass(v) {
+  if (v == null) return "dim";
+  if (v > 0) return "pos";
+  if (v < 0) return "neg";
+  return "";
+}
+
+function renderResult(unit, data) {
+  const status = data.status || "error";
+  const statusCls = "s-" + status;
+  const card = el("div", {
+    class: "result-card", id: "res-" + unit.id,
+    style: "cursor:pointer;",
+    title: "click to open deep-dive modal",
+    onclick: () => openDetail(unit),
+  });
+  card.appendChild(el("div", { class: "result-head" },
+    el("div", { class: "result-id" }, unit.id),
+    el("div", { class: "result-name" }, unit.name),
+    el("div", { class: "result-status " + statusCls }, status.replace(/_/g, " ")),
+  ));
+
+  if (status === "ok") {
+    const m1 = el("div", { class: "result-metrics" });
+    const top = [
+      ["total return", fmtPct(data.total_return), signClass(data.total_return)],
+      ["ann vol",      fmtPct(data.ann_vol),      ""],
+      ["sharpe",       fmtNum(data.sharpe, 2),    signClass(data.sharpe)],
+      ["max dd",       fmtPct(data.max_drawdown), "neg"],
+      ["n trades",     fmtInt(data.n_trades),     ""],
+      ["bars",         fmtInt(data.bars),         ""],
+    ];
+    for (const [l, v, c] of top) {
+      const cell = el("div");
+      cell.appendChild(el("div", { class: "metric-lbl" }, l));
+      cell.appendChild(el("div", { class: "metric-val " + (c || "") }, v));
+      m1.appendChild(cell);
+    }
+    card.appendChild(m1);
+
+    const m2 = el("div", { class: "result-metrics-2" });
+    const wr = data.win_rate == null ? null : data.win_rate;
+    const bot = [
+      ["win rate", wr == null ? "—" : (wr * 100).toFixed(1) + "%",
+                   wr == null ? "dim" : (wr >= 0.5 ? "pos" : "neg")],
+      ["avg win",  fmtPct(data.avg_win),  "pos"],
+      ["avg loss", fmtPct(data.avg_loss), "neg"],
+    ];
+    for (const [l, v, c] of bot) {
+      const cell = el("div");
+      cell.appendChild(el("div", { class: "metric-lbl" }, l));
+      cell.appendChild(el("div", { class: "metric-val " + (c || "") }, v));
+      m2.appendChild(cell);
+    }
+    card.appendChild(m2);
+
+    card.appendChild(el("div", { class: "result-meta" },
+      `${data.start || "?"} → ${data.end || "?"}  ·  ${data.instrument}`));
+  } else {
+    card.appendChild(el("div", { class: "result-meta" },
+      data.start && data.end
+        ? `${data.start} → ${data.end}  ·  ${data.bars || 0} bars  ·  ${data.instrument || "—"}`
+        : (data.instrument || "—")));
+  }
+
+  if (data.note) {
+    card.appendChild(el("div", { class: "result-note" }, data.note));
+  }
+  if (data.warnings && data.warnings.length) {
+    card.appendChild(el("div", { class: "result-warns" },
+      "⚠ " + data.warnings.join(" — ")));
+  }
+  return card;
+}
+
+function updateResultsCount() {
+  const n = document.querySelectorAll("#results .result-card").length;
+  document.getElementById("resultsCount").textContent = String(n);
+}
+
+function ensureLeaderboard(showProgress = false) {
+  const wrap = document.getElementById("leaderboard");
+  wrap.classList.add("open");
+  if (showProgress || wrap.innerHTML.trim() === "") {
+    wrap.innerHTML = `
+      <div class="lb-wrap">
+        <div class="lb-head">
+          <div class="lb-title">▶ Running All Strategies…
+            <span class="count" id="lbProgressLabel">0/0</span></div>
+          <div class="lb-controls">
+            <button class="lb-close" id="lbCloseInline">close</button>
+          </div>
+        </div>
+        <div class="lb-progress">
+          <div class="lb-progress-bar" id="lbProgressBar" style="width:0%"></div>
+        </div>
+      </div>`;
+    const c = document.getElementById("lbCloseInline");
+    if (c) c.addEventListener("click", closeLeaderboard);
+  }
+}
+
+function closeLeaderboard() {
+  const wrap = document.getElementById("leaderboard");
+  wrap.classList.remove("open");
+  setTimeout(() => { wrap.innerHTML = ""; }, 250);
+}
+
+function renderLeaderboard() {
+  const wrap = document.getElementById("leaderboard");
+  const rows = Object.values(lastResults).filter(r => r.data.status === "ok");
+  const skipped = Object.values(lastResults).filter(r => r.data.status !== "ok");
+  if (rows.length === 0) {
+    if (wrap.querySelector(".lb-progress")) return;
+    wrap.classList.remove("open");
+    wrap.innerHTML = "";
+    return;
+  }
+  wrap.classList.add("open");
+
+  const sortFns = {
+    sharpe:        (a, b) => (b.data.sharpe || 0)       - (a.data.sharpe || 0),
+    total_return:  (a, b) => (b.data.total_return || 0) - (a.data.total_return || 0),
+    win_rate:      (a, b) => (b.data.win_rate || 0)     - (a.data.win_rate || 0),
+    max_drawdown:  (a, b) => (a.data.max_drawdown || 0) - (b.data.max_drawdown || 0),
+  };
+  rows.sort(sortFns[lbSortKey] || sortFns.sharpe);
+
+  const best = rows[0].data;
+  const bestUnit = rows[0].unit;
+  const profitable = rows.filter(r => r.data.total_return > 0);
+  const losing = rows.filter(r => r.data.total_return <= 0);
+  const sharpes = rows.map(r => r.data.sharpe || 0).sort((a,b) => a - b);
+  const medianSh = sharpes.length % 2 === 1
+    ? sharpes[(sharpes.length - 1) / 2]
+    : (sharpes[sharpes.length/2 - 1] + sharpes[sharpes.length/2]) / 2;
+  const profSh = profitable.length
+    ? profitable.reduce((s, r) => s + r.data.sharpe, 0) / profitable.length : 0;
+  const losSh  = losing.length
+    ? losing.reduce((s, r) => s + r.data.sharpe, 0) / losing.length : 0;
+  const profitableCount = profitable.length;
+  const hitRate = (profitableCount / rows.length * 100).toFixed(0);
+
+  const sign = (v) => v > 0 ? "pos" : v < 0 ? "neg" : "";
+  const maxAbsRet = Math.max(...rows.map(r => Math.abs(r.data.total_return || 0)), 0.0001);
+  const maxAbsSharpe = Math.max(...rows.map(r => Math.abs(r.data.sharpe || 0)), 0.0001);
+
+  const hitRateCls = profitableCount * 2 >= rows.length ? "pos" : "neg";
+  const summary = `
+    <div class="lb-summary">
+      <div class="lb-stat featured">
+        <div class="lbl">Top Strategy</div>
+        <div class="val">${bestUnit.id}</div>
+        <div class="sub">${bestUnit.name}</div>
+      </div>
+      <div class="lb-stat">
+        <div class="lbl">Best Total Return</div>
+        <div class="val ${sign(best.total_return)}">${(best.total_return*100).toFixed(1)}%</div>
+        <div class="sub">Sharpe ${best.sharpe.toFixed(2)} · maxDD ${(best.max_drawdown*100).toFixed(1)}%</div>
+      </div>
+      <div class="lb-stat">
+        <div class="lbl">Hit Rate</div>
+        <div class="val ${hitRateCls}">${profitableCount}<span style="color:var(--muted); font-size:.7rem;"> / ${rows.length}</span>
+          <span style="color:var(--muted); font-size:.65rem; margin-left:.3rem;">(${hitRate}%)</span></div>
+        <div class="sub">positive-return strategies</div>
+      </div>
+      <div class="lb-stat">
+        <div class="lbl">Sharpe — Winners vs Losers</div>
+        <div class="val">
+          <span style="color:var(--buy);">+${profSh.toFixed(2)}</span>
+          <span style="color:var(--dim); font-size:.7rem;"> · </span>
+          <span style="color:var(--sell);">${losSh.toFixed(2)}</span>
+        </div>
+        <div class="sub">median ${medianSh.toFixed(2)} · n=${rows.length}</div>
+      </div>
+      <div class="lb-stat muted">
+        <div class="lbl">Window</div>
+        <div class="val">${best.start} → ${best.end}</div>
+        <div class="sub">${best.bars} bars · ${best.instrument}</div>
+      </div>
+    </div>`;
+
+  const body = rows.map((r, i) => {
+    const d = r.data; const u = r.unit;
+    const cls = i === 0 ? "top1" : i === 1 ? "top2" : i === 2 ? "top3" : "";
+    const retPct = (d.total_return || 0) * 100;
+    const retBarW = (Math.abs(d.total_return || 0) / maxAbsRet * 100).toFixed(0);
+    const shBarW  = (Math.abs(d.sharpe || 0) / maxAbsSharpe * 100).toFixed(0);
+    const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
+    const famLabel = u.family.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    return `
+      <tr class="${cls}" data-id="${u.id}" title="Click to inspect ${u.id}">
+        <td class="rank">${medal}</td>
+        <td class="id">${u.id}</td>
+        <td class="name">${u.name}
+          <span class="fam-tag">T${u.tier} · ${famLabel}</span></td>
+        <td class="num ${sign(d.total_return)}">
+          <span class="lb-bar ${d.total_return < 0 ? "neg" : ""}"><span style="width:${retBarW}%"></span></span>
+          ${retPct.toFixed(1)}%
+        </td>
+        <td class="num ${sign(d.sharpe)}">
+          <span class="lb-bar ${d.sharpe < 0 ? "neg" : ""}"><span style="width:${shBarW}%"></span></span>
+          ${d.sharpe.toFixed(2)}
+        </td>
+        <td class="num neg">${(d.max_drawdown*100).toFixed(1)}%</td>
+        <td class="num">${(d.win_rate*100).toFixed(0)}%</td>
+        <td class="num dim">${d.n_trades}</td>
+        <td class="num dim">${(d.ann_vol*100).toFixed(1)}%</td>
+        <td class="inspect-hint">Inspect →</td>
+      </tr>`;
+  }).join("");
+
+  // Context line: ranked-by + instrument + window + counts
+  const sortLabel = {
+    sharpe: "Sharpe", total_return: "Total Return",
+    max_drawdown: "Max Drawdown", win_rate: "Win Rate",
+  }[lbSortKey] || "Sharpe";
+  const windowDays = best.bars || 0;
+  const skipCount = skipped.length;
+  const skipChip = skipCount > 0
+    ? `<span class="sep">·</span><span class="skip-toggle" id="lbSkipJump" title="Jump to skipped list">${skipCount} skipped</span>`
+    : "";
+
+  const head = `
+    <div class="lb-head">
+      <div class="lb-title-block">
+        <div class="lb-title">Leaderboard
+          <span class="count">${rows.length} ok · ${skipped.length} skipped</span></div>
+        <div class="lb-context">
+          Ranked by <b>${sortLabel}</b>
+          <span class="sep">·</span><b>${best.instrument || "—"}</b>
+          <span class="sep">·</span><b>${windowDays} bars</b>
+          <span class="sep">·</span><b>${rows.length}</b> completed
+          ${skipChip}
+        </div>
+      </div>
+      <div class="lb-controls">
+        <label>Sort by</label>
+        <select id="lbSort">
+          <option value="sharpe"${lbSortKey==="sharpe"?" selected":""}>Sharpe</option>
+          <option value="total_return"${lbSortKey==="total_return"?" selected":""}>Total Return</option>
+          <option value="max_drawdown"${lbSortKey==="max_drawdown"?" selected":""}>Max DD</option>
+          <option value="win_rate"${lbSortKey==="win_rate"?" selected":""}>Win Rate</option>
+        </select>
+        <button class="lb-close" id="lbClose">Close ✕</button>
+      </div>
+    </div>`;
+
+  const table = `
+    <table class="lb-table">
+      <thead><tr>
+        <th class="rank">#</th><th class="id">ID</th><th>Name</th>
+        <th class="num">Total Return</th><th class="num">Sharpe</th>
+        <th class="num">Max DD</th><th class="num">Win Rate</th>
+        <th class="num">Trades</th><th class="num">Ann Vol</th>
+        <th></th>
+      </tr></thead>
+      <tbody>${body}</tbody>
+    </table>`;
+
+  const skipMarkup = skipped.length ? `
+    <div class="lb-skipped" id="lbSkipped">
+      <details>
+        <summary><b>${skipped.length} skipped</b> · click to see reasons</summary>
+        <div class="skip-list">
+          ${skipped.map(r => `
+            <div class="skip-row">
+              <span class="skip-id">${r.unit.id}</span>
+              <span class="skip-status">${r.data.status}</span>
+              ${r.data.note ? `<span class="skip-note">— ${escapeHtml(r.data.note)}</span>` : ""}
+            </div>`).join("")}
+        </div>
+      </details>
+    </div>` : "";
+
+  wrap.innerHTML = `<div class="lb-wrap">${head}${summary}${table}${skipMarkup}</div>`;
+
+  document.getElementById("lbSort").addEventListener("change", (e) => {
+    lbSortKey = e.target.value; renderLeaderboard();
+  });
+  document.getElementById("lbClose").addEventListener("click", closeLeaderboard);
+  const skipJump = document.getElementById("lbSkipJump");
+  if (skipJump) {
+    skipJump.addEventListener("click", () => {
+      const el = document.getElementById("lbSkipped");
+      if (!el) return;
+      const det = el.querySelector("details");
+      if (det) det.open = true;
+      el.scrollIntoView({ behavior:"smooth", block:"nearest" });
+    });
+  }
+  wrap.querySelectorAll("tbody tr").forEach(tr => {
+    tr.addEventListener("click", () => {
+      const id = tr.getAttribute("data-id");
+      const unit = FAMILIES.flatMap(f => f.units).find(u => u.id === id);
+      if (!unit) return;
+      openDetail(unit);
+    });
+  });
+}
+
+// ─── controls wiring ───────────────────────────────────────────────────────
+document.getElementById("search").addEventListener("input", (e) => {
+  search = e.target.value.trim();
+  renderGrid();
+});
+document.getElementById("instrument").addEventListener("change", (e) => {
+  document.getElementById("instrumentLabel").textContent = e.target.value;
+});
+document.getElementById("runSelected").addEventListener("click", async () => {
+  if (!selected.size) return;
+  const allUnits = FAMILIES.flatMap(f => f.units);
+  for (const id of Array.from(selected)) {
+    const u = allUnits.find(x => x.id === id);
+    if (u) await runBacktest(u);
+  }
+});
+document.getElementById("clearSelected").addEventListener("click", () => {
+  selected.clear();
+  document.getElementById("selCount").textContent = "0";
+  renderGrid();
+});
+document.getElementById("clearResults").addEventListener("click", () => {
+  lastResults = {};
+  lastDetails = {};
+  document.getElementById("leaderboard").innerHTML = "";
+  document.getElementById("leaderboard").classList.remove("open");
+  renderGrid();
+});
+document.getElementById("runAll").addEventListener("click", runAllAndRank);
+document.getElementById("compareSelected").addEventListener("click", openCompare);
+
+// ─── modal: deep-dive detail ───────────────────────────────────────────────
+let _priceChart = null, _eqChart = null, _ddChart = null, _rsChart = null;
+let _priceChartCandleSeries = null;
+let _lastCandlesDrawn = null;
+let _currentDetail = null;
+let _selectedTradeForOverlay = null;
+let _overlayResizeWired = false;
+let _currentTf = "1d";
+let _chartSource = "underlying";   // underlying | spread
+const TIMEFRAMES = ["1m", "5m", "10m", "15m", "30m", "1h", "4h", "1d"];
+const UNAVAIL_TF_PER_INST = {};  // 1m now sourced from ESM6_1m_live
+
+// Marker control state
+let _markerMode   = "auto";   // auto | all | wins | losses | top20 | off
+let _markerLabels = null;     // null = auto, true/false override
+let _markerExits  = null;     // null = auto
+const _AUTO_DECIMATE_AT = 30; // > N trades → hide labels + exits automatically
+let _tradeFilter = "all";
+let _tradeSort = { k: "idx", dir: "asc" };
+
+async function openDetail(unit) {
+  const instrument = document.getElementById("instrument").value;
+  const lookback   = parseInt(document.getElementById("lookback").value, 10) || 365;
+  // reset marker controls to defaults on each open
+  _markerMode = "auto"; _markerLabels = null; _markerExits = null;
+  const mModeSel = document.getElementById("markerMode");
+  const mLblBox  = document.getElementById("markerLabels");
+  const mExtBox  = document.getElementById("markerExits");
+  if (mModeSel) mModeSel.value = "auto";
+  if (mLblBox)  mLblBox.checked = false;
+  if (mExtBox)  mExtBox.checked = false;
+  document.getElementById("mId").textContent   = unit.id;
+  document.getElementById("mName").textContent = unit.name;
+  document.getElementById("mMeta").textContent = "loading…";
+  document.getElementById("mNote").style.display = "none";
+  document.getElementById("mMetrics").innerHTML = "";
+  document.getElementById("mTradeSummary").innerHTML = "";
+  document.getElementById("mTradeTable").querySelector("tbody").innerHTML =
+    '<tr><td colspan="9" class="trade-loading">loading detail…</td></tr>';
+  destroyCharts();
+  // Fresh modal open → drop any stale selected trade from a prior strategy.
+  _selectedTradeForOverlay = null;
+  const stb = document.getElementById("selectedTradeBanner");
+  if (stb) stb.classList.remove("show");
+  document.getElementById("modal").classList.add("open");
+
+  try {
+    const r = await fetch("/api/strategies/detail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ strategy_id: unit.id, instrument, lookback_days: lookback }),
+    });
+    const data = await r.json();
+    renderDetail(unit, data);
+  } catch (e) {
+    document.getElementById("mTradeTable").querySelector("tbody").innerHTML =
+      `<tr><td colspan="9" class="trade-loading" style="color:var(--sell);">error: ${e}</td></tr>`;
+  }
+}
+
+function closeModal() {
+  document.getElementById("modal").classList.remove("open");
+  destroyCharts();
+}
+
+function destroyCharts() {
+  if (_priceChart) { _priceChart.remove(); _priceChart = null; }
+  if (_eqChart)    { _eqChart.remove();    _eqChart = null; }
+  if (_ddChart)    { _ddChart.remove();    _ddChart = null; }
+  if (_rsChart)    { _rsChart.remove();    _rsChart = null; }
+}
+
+function renderDetail(unit, d) {
+  _currentDetail = d;
+  _tradeFilter = "all";
+  _tradeSort = { k: "idx", dir: "asc" };
+
+  document.getElementById("mMeta").innerHTML =
+    `<b>${escapeHtml(d.start || "?")} → ${escapeHtml(d.end || "?")}</b>` +
+    `<span class="sep">·</span><b>${(d.bars || 0)} bars</b>` +
+    `<span class="sep">·</span><b>${escapeHtml(d.instrument || "—")}</b>` +
+    `<span class="sep">·</span>status <b>${escapeHtml(d.status)}</b>`;
+
+  if (d.note) {
+    const n = document.getElementById("mNote");
+    n.textContent = d.note;
+    n.style.display = "block";
+  } else {
+    document.getElementById("mNote").style.display = "none";
+  }
+
+  const mm = document.getElementById("mMetrics");
+  if (d.status === "ok") {
+    const sign = (v) => v == null ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
+    const recoveryTxt = d.recovery_days === -1 ? "—" :
+                       d.recovery_days === 0 ? "n/a" : d.recovery_days + "d";
+    const pfTxt = (d.profit_factor || 0) >= 99 ? "∞" : (d.profit_factor || 0).toFixed(2);
+
+    // Decision-critical: shown big, top row
+    const primary = [
+      ["Total Return", (d.total_return*100).toFixed(2) + "%", sign(d.total_return)],
+      ["Sharpe",       d.sharpe.toFixed(2),                   sign(d.sharpe)],
+      ["Max DD",       (d.max_drawdown*100).toFixed(2) + "%", "neg"],
+      ["Profit Factor", pfTxt,                                (d.profit_factor||0) >= 1 ? "pos" : "neg"],
+      ["N Trades",     String(d.n_trades),                    ""],
+      ["Win Rate",     (d.win_rate*100).toFixed(1) + "%",
+                       d.win_rate >= 0.5 ? "pos" : "neg"],
+    ];
+    // Supporting: shown quieter, second row
+    const secondary = [
+      ["Sortino",     (d.sortino||0).toFixed(2),              sign(d.sortino)],
+      ["Calmar",      (d.calmar||0).toFixed(2),               sign(d.calmar)],
+      ["Recovery",    recoveryTxt,                            ""],
+      ["Ann Vol",     (d.ann_vol*100).toFixed(2) + "%",       ""],
+      ["Expectancy",  (d.expectancy*100).toFixed(2) + "%",    sign(d.expectancy)],
+      ["Avg Win",     (d.avg_win*100).toFixed(2) + "%",       "pos"],
+      ["Avg Loss",    (d.avg_loss*100).toFixed(2) + "%",      "neg"],
+      ["Win Streak",  String(d.max_win_streak||0),            "pos"],
+      ["Loss Streak", String(d.max_loss_streak||0),           "neg"],
+      ["Payoff",      (d.avg_loss && d.avg_loss<0)
+                        ? (d.avg_win/Math.abs(d.avg_loss)).toFixed(2) : "—",
+                      (d.avg_win > Math.abs(d.avg_loss||0)) ? "pos" : "neg"],
+    ];
+    const renderRow = (cls, cells) =>
+      `<div class="mm-row ${cls}">` + cells.map(([l, v, c]) =>
+        `<div class="mm-cell ${cls}"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`
+      ).join("") + `</div>`;
+    mm.innerHTML = renderRow("primary", primary) + renderRow("secondary", secondary);
+  } else {
+    mm.innerHTML = `<div class="mm-row primary"><div class="mm-cell primary" style="grid-column:1/-1;">
+      <div class="lbl">status</div><div class="val">${d.status}</div></div></div>`;
+  }
+
+  if (d.candles && d.candles.length) renderPriceChart(d);
+  else document.getElementById("priceChart").innerHTML =
+    '<div class="trade-loading">no candle data</div>';
+
+  if (d.equity && d.equity.length) renderEquityChart(d.equity, d.benchmark);
+  else document.getElementById("equityChart").innerHTML =
+    '<div class="trade-loading">no equity curve — multi-asset strategy</div>';
+
+  if (d.drawdown && d.drawdown.length) renderDrawdownChart(d.drawdown);
+  else document.getElementById("ddChart").innerHTML =
+    '<div class="trade-loading" style="padding:.6rem;">no drawdown series</div>';
+
+  if (d.rolling_sharpe && d.rolling_sharpe.length) renderRollingSharpe(d.rolling_sharpe);
+  else document.getElementById("rsChart").innerHTML =
+    '<div class="trade-loading" style="padding:.6rem;">no rolling sharpe</div>';
+
+  renderMonthlyGrid(d.monthly_returns || []);
+  renderTradeSection(d);
+}
+
+function renderDrawdownChart(dd) {
+  const el = document.getElementById("ddChart");
+  el.innerHTML = "";
+  _ddChart = LightweightCharts.createChart(el, {
+    width: el.clientWidth, height: 90,
+    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
+    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
+    rightPriceScale: { borderColor: "#1e293b" },
+    timeScale: { borderColor: "#1e293b", timeVisible: false },
+    crosshair: { mode: 1 },
+  });
+  const s = _ddChart.addAreaSeries({
+    lineColor: "#f87171", topColor: "rgba(248,113,113,.05)",
+    bottomColor: "rgba(248,113,113,.45)", lineWidth: 1,
+  });
+  s.setData(dd);
+  _ddChart.timeScale().fitContent();
+}
+
+function renderRollingSharpe(rs) {
+  const el = document.getElementById("rsChart");
+  el.innerHTML = "";
+  _rsChart = LightweightCharts.createChart(el, {
+    width: el.clientWidth, height: 90,
+    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
+    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
+    rightPriceScale: { borderColor: "#1e293b" },
+    timeScale: { borderColor: "#1e293b", timeVisible: false },
+    crosshair: { mode: 1 },
+  });
+  const s = _rsChart.addLineSeries({ color: "#60a5fa", lineWidth: 2 });
+  s.setData(rs);
+  // zero line
+  const zero = _rsChart.addLineSeries({ color: "#475569", lineWidth: 1,
+                                        lineStyle: 2 });
+  zero.setData(rs.map(p => ({ time: p.time, value: 0 })));
+  _rsChart.timeScale().fitContent();
+}
+
+function renderMonthlyGrid(monthly) {
+  const el = document.getElementById("mMonthGrid");
+  if (!monthly.length) {
+    el.innerHTML = '<div class="trade-loading" style="grid-column:1/-1;padding:.4rem;">no monthly data</div>';
+    return;
+  }
+  el.innerHTML = monthly.map(m => {
+    const cls = m.return > 0 ? "pos" : m.return < 0 ? "neg" : "";
+    return `<div class="month-cell ${cls}">
+      <div class="m">${m.month}</div>
+      <div class="r ${cls}">${m.return >= 0 ? "+" : ""}${m.return.toFixed(1)}%</div>
+    </div>`;
+  }).join("");
+}
+
+function renderPriceChart(d) {
+  _currentTf = "1d";
+  // For spread strategies, default chart to the spread series so axis matches
+  // entry/exit prices in tooltip.
+  const hasSpread = !!(d.spread_candles && d.spread_candles.length);
+  _chartSource = hasSpread ? "spread" : "underlying";
+  const initialCandles = (hasSpread && _chartSource === "spread")
+    ? d.spread_candles : d.candles;
+  drawPriceChart(initialCandles, /* intraday */ false, d.trades || []);
+  renderTfBar();
+  renderSourceBar();
+  updateChartTfLabel();
+}
+
+function renderSourceBar() {
+  const bar = document.getElementById("srcBar");
+  const hint = document.getElementById("srcHint");
+  if (!_currentDetail || !_currentDetail.spread_candles
+      || !_currentDetail.spread_candles.length) {
+    bar.style.display = "none";
+    return;
+  }
+  bar.style.display = "flex";
+  bar.querySelectorAll(".src-btn").forEach(b => {
+    const isActive = b.getAttribute("data-src") === _chartSource;
+    b.classList.toggle("active", isActive);
+  });
+  hint.textContent = _chartSource === "spread"
+    ? "axis matches entry/exit prices in trade log"
+    : "underlying ES candles — trade entry prices are basis points (mismatch)";
+}
+
+function updateChartTfLabel() {
+  const inst = _currentDetail?.instrument || "ES";
+  const src  = _chartSource === "spread" ? "spread" : inst;
+  document.getElementById("chartTfLabel").textContent =
+    `(${src} · ${_currentTf} · NY)`;
+}
+
+function drawPriceChart(candles, intraday, trades) {
+  const el = document.getElementById("priceChart");
+  // Clear but stash our SVG overlay so we can re-attach after chart created
+  const oldSvg = document.getElementById("tradeOverlay");
+  if (oldSvg && oldSvg.parentNode === el) oldSvg.remove();
+  el.innerHTML = "";
+  _priceChart = LightweightCharts.createChart(el, {
+    width: el.clientWidth, height: 340,
+    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
+    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
+    rightPriceScale: { borderColor: "#1e293b" },
+    timeScale: {
+      borderColor: "#1e293b", timeVisible: intraday, secondsVisible: false,
+      tickMarkFormatter: (t) => formatNyTime(t, intraday, "tick"),
+    },
+    crosshair: { mode: 1 },
+    localization: {
+      timeFormatter: (t) => formatNyTime(t, intraday, "crosshair"),
+    },
+  });
+  const cs = _priceChart.addCandlestickSeries({
+    upColor: "#34d399", downColor: "#f87171",
+    wickUpColor: "#34d399", wickDownColor: "#f87171",
+    borderVisible: false,
+  });
+  cs.setData(candles);
+  _priceChartCandleSeries = cs;
+  _lastCandlesDrawn = candles;
+  _tradePriceLines = [];
+  // Fresh chart: clear any prior trade-focused autoscale override.
+  try { cs.applyOptions({ autoscaleInfoProvider: undefined }); } catch (e) {}
+
+  // Refresh Fit button enabled-state on every redraw — chart instance changed.
+  _updateChartViewButtons();
+
+  // Re-attach SVG overlay as last child so it sits above LWC's canvas layers.
+  let svg = document.getElementById("tradeOverlay");
+  if (!svg) {
+    svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.id = "tradeOverlay";
+    svg.classList.add("trade-overlay");
+  }
+  el.appendChild(svg);
+
+  let markersDrawn = 0;
+  if (trades && trades.length) {
+    const markers = buildMarkers(trades, candles, intraday);
+    markersDrawn = markers.length / 2;
+    cs.setMarkers(markers);
+  }
+  _priceChart.timeScale().fitContent();
+  updateCoverageBanner(trades, candles, intraday, markersDrawn);
+
+  // Hover tooltip — show full trade detail when crosshair hits a marker time.
+  _wireTradeTooltip(_priceChart, trades, candles, intraday);
+  // Click handler — clicking on/near a marker draws entry/stop/target/exit lines.
+  _wireChartClick(_priceChart, trades, candles, intraday);
+  // Subscribe to time-scale changes to keep the R/R overlay aligned on pan/zoom.
+  _priceChart.timeScale().subscribeVisibleTimeRangeChange(() => redrawTradeOverlay());
+  if (!_overlayResizeWired) {
+    window.addEventListener("resize", () => redrawTradeOverlay());
+    _overlayResizeWired = true;
+  }
+  // Re-apply decorations (price lines + banner + overlay) for the trade that
+  // was selected before this redraw — e.g. user switched timeframe or chart
+  // source. Single source of truth: _selectedTradeForOverlay.
+  if (!restoreSelectedTradeDecorations()) {
+    // No selection — still redraw overlay in case stale geometry was cached.
+    redrawTradeOverlay();
+  }
+}
+
+function _wireChartClick(chart, trades, candles, intraday) {
+  if (!chart || !trades || !trades.length) return;
+  const { idx } = _buildTradeTimeIndex(trades, candles, intraday);
+  const tkey = (t) => typeof t === "string" ? t : String(t);
+  chart.subscribeClick((param) => {
+    if (!param || !param.time) return;
+    const hit = idx.get(tkey(param.time));
+    if (!hit) return;
+    const candidates = [...hit.entries, ...hit.exits];
+    if (!candidates.length) return;
+    // Resolve clicked Y to a price so we can match the SPECIFIC marker user
+    // pointed at (rather than first trade-by-idx on this bar).
+    let clickedPrice = null;
+    if (param.point && _priceChartCandleSeries) {
+      try {
+        clickedPrice = _priceChartCandleSeries.coordinateToPrice(param.point.y);
+      } catch (e) {}
+    }
+    let trade;
+    if (clickedPrice != null) {
+      // For spread strategies in ES underlying view, candidates' entry_price /
+      // exit_price are in basis points while clickedPrice is on the ES scale —
+      // mismatched units. Use the BUY leg's ES prices for the Y-distance match.
+      const onUnderlyingSpread =
+        !!candidates[0]?.legs && _chartSource !== "spread";
+      const priceOf = (t, which) => onUnderlyingSpread
+        ? (which === "entry" ? t.legs.buy.entry : t.legs.buy.exit)
+        : (which === "entry" ? t.entry_price   : t.exit_price);
+      trade = candidates.reduce((best, t) => {
+        const d = Math.min(
+          Math.abs(priceOf(t, "entry") - clickedPrice),
+          Math.abs(priceOf(t, "exit")  - clickedPrice));
+        if (best == null || d < best._d) { t._d = d; return t; }
+        return best;
+      }, null);
+      if (trade) delete trade._d;
+    } else {
+      trade = candidates[0];
+    }
+    highlightTradeOnChart(trade);
+  });
+}
+
+function _buildTradeTimeIndex(trades, candles, intraday) {
+  // Map time-key → { entries: [trade,...], exits: [trade,...] }
+  const idx = new Map();
+  const tkey = (t) => typeof t === "string" ? t : String(t);
+  let resolve;
+  if (intraday) {
+    const dmap = _intradayDateMap(candles);
+    resolve = (dateStr) => dmap.get(dateStr) ?? null;
+  } else {
+    resolve = (dateStr) => dateStr;
+  }
+  for (const t of trades) {
+    const e = resolve(t.entry_date);
+    const x = resolve(t.exit_date);
+    if (e != null) {
+      const k = tkey(e);
+      if (!idx.has(k)) idx.set(k, { entries: [], exits: [] });
+      idx.get(k).entries.push(t);
+    }
+    if (x != null) {
+      const k = tkey(x);
+      if (!idx.has(k)) idx.set(k, { entries: [], exits: [] });
+      idx.get(k).exits.push(t);
+    }
+  }
+  return { idx, tkey };
+}
+
+function _wireTradeTooltip(chart, trades, candles, intraday) {
+  const tooltip = document.getElementById("tradeTooltip");
+  if (!tooltip || !chart || !trades || !trades.length) {
+    if (tooltip) tooltip.classList.remove("show");
+    return;
+  }
+  const { idx, tkey } = _buildTradeTimeIndex(trades, candles, intraday);
+  const chartEl = document.getElementById("priceChart");
+
+  chart.subscribeCrosshairMove((param) => {
+    if (!param || !param.time || !chartEl) {
+      tooltip.classList.remove("show");
+      return;
+    }
+    const k = tkey(param.time);
+    const hit = idx.get(k);
+    if (!hit || (!hit.entries.length && !hit.exits.length)) {
+      tooltip.classList.remove("show");
+      return;
+    }
+    // Render content
+    tooltip.innerHTML = _renderTradeTooltipHTML(hit);
+    tooltip.classList.add("show");
+    // Position near cursor inside chart-wrap
+    const rect = chartEl.getBoundingClientRect();
+    const wrapRect = chartEl.parentElement.getBoundingClientRect();
+    let x = (param.point?.x ?? 100) + 16;   // chart-local x
+    let y = (param.point?.y ?? 100) + (rect.top - wrapRect.top) + 10;
+    // Clamp so tooltip doesn't overflow chart-wrap right edge
+    const ttW = tooltip.offsetWidth || 260;
+    const ttH = tooltip.offsetHeight || 200;
+    const maxX = chartEl.clientWidth - ttW - 8;
+    if (x > maxX) x = (param.point?.x ?? 100) - ttW - 16;
+    if (x < 4) x = 4;
+    const maxY = chartEl.clientHeight + (rect.top - wrapRect.top) - ttH - 8;
+    if (y > maxY) y = maxY;
+    tooltip.style.left = `${x}px`;
+    tooltip.style.top  = `${y}px`;
+  });
+}
+
+function _renderTradeTooltipHTML(hit) {
+  // Combine + dedupe by trade idx — exit hover should still show the trade.
+  const seen = new Set();
+  const list = [];
+  for (const t of [...hit.entries, ...hit.exits]) {
+    if (seen.has(t.idx)) continue;
+    seen.add(t.idx);
+    list.push(t);
+  }
+  if (!list.length) return "";
+  const first = list[0];
+  const roles = (hit.entries.includes(first) ? "ENTRY" : "")
+              + (hit.exits.includes(first) ? (hit.entries.includes(first) ? "+EXIT" : "EXIT") : "");
+  let html = _oneTradeBlock(first, roles);
+  if (list.length > 1) {
+    const others = list.slice(1).map(t =>
+      `#${t.idx} ${t.direction.toUpperCase()} ${t.return_pct >= 0 ? "+" : ""}${t.return_pct.toFixed(2)}%`
+    ).join(" · ");
+    html += `<div class="tt-more">+${list.length - 1} more on this bar: ${others}</div>`;
+  }
+  return html;
+}
+
+function _fmtMfeMae(t) {
+  // For small-magnitude prices (spreads ~|x| < 100), show points; else %.
+  const usePoints = Math.abs(t.entry_price) < 100;
+  if (usePoints && t.mfe_pts != null && t.mae_pts != null) {
+    return `<span class="pos">+${t.mfe_pts.toFixed(2)}</span> / ` +
+           `<span class="neg">${t.mae_pts.toFixed(2)}</span> <span style="color:var(--muted);">pts</span>`;
+  }
+  return `<span class="pos">+${t.mfe_pct.toFixed(2)}%</span> / ` +
+         `<span class="neg">${t.mae_pct.toFixed(2)}%</span>`;
+}
+
+function _oneTradeBlock(t, roleTxt) {
+  return t.legs ? _spreadTradeBlock(t, roleTxt) : _singleTradeBlock(t, roleTxt);
+}
+
+function _moneyFmt(usd) {
+  const sign = usd >= 0 ? "+" : "−";
+  return sign + "$" + Math.abs(usd).toFixed(2);
+}
+
+function _singleTradeBlock(t, roleTxt) {
+  const sideCls  = t.direction === "long" ? "long" : "short";
+  const sideTxt  = t.direction === "long" ? "BOUGHT" : "SOLD SHORT";
+  const retCls   = t.return_pct > 0 ? "pos" : t.return_pct < 0 ? "neg" : "";
+  const effCls   = t.efficiency >= 50 ? "pos" : t.efficiency < 0 ? "neg" : "";
+  const rrCls    = t.rr_ratio >= 1.5 ? "pos" : "neg";
+  return `
+    <div class="tt-head">
+      <span class="tt-side ${sideCls}">${sideTxt}</span>
+      <span class="tt-idx">#${t.idx} · ${roleTxt} · ${t.entry_date} → ${t.exit_date}</span>
+    </div>
+    <div class="tt-summary ${retCls}">
+      ${sideTxt} @ ${t.entry_price.toFixed(2)}, exit @ ${t.exit_price.toFixed(2)}
+      → ${t.return_pct >= 0 ? "+" : ""}${t.return_pct.toFixed(2)}%
+    </div>
+    <div class="tt-grid">
+      <span class="tt-lbl">entry</span>  <span class="tt-val">${t.entry_price.toFixed(2)}</span>
+      <span class="tt-lbl">exit</span>   <span class="tt-val">${t.exit_price.toFixed(2)}</span>
+      <span class="tt-lbl">stop</span>   <span class="tt-val stop">${t.stop_price.toFixed(2)}</span>
+      <span class="tt-lbl">target</span> <span class="tt-val target">${t.target_price.toFixed(2)}</span>
+      <span class="tt-lbl">RR</span>     <span class="tt-val ${rrCls}">${t.rr_ratio.toFixed(2)}</span>
+      <span class="tt-lbl">bars held</span> <span class="tt-val">${t.bars}</span>
+      <span class="tt-lbl">return</span> <span class="tt-val ${retCls}">${t.return_pct >= 0 ? "+" : ""}${t.return_pct.toFixed(2)}%</span>
+      <span class="tt-lbl">R</span>      <span class="tt-val ${retCls}">${t.r_multiple.toFixed(2)}</span>
+      <span class="tt-lbl">MFE/MAE</span> <span class="tt-val" style="grid-column: span 3;">${_fmtMfeMae(t)}</span>
+      <span class="tt-lbl">eff</span>    <span class="tt-val ${effCls}">${t.efficiency.toFixed(0)}%</span>
+      <span class="tt-lbl">outcome</span><span class="tt-val"><span class="tt-outcome ${t.outcome}">${t.outcome}</span></span>
+    </div>
+    <div class="tt-foot">ATR(14)@entry: ${t.atr_entry.toFixed(2)} · stop = entry ∓ 2·ATR · target = entry ± 3·ATR</div>`;
+}
+
+function _spreadTradeBlock(t, roleTxt) {
+  const sideCls = t.direction === "long" ? "long" : "short";
+  const retCls  = t.return_pct > 0 ? "pos" : t.return_pct < 0 ? "neg" : "";
+  const L = t.legs;
+  const totalCls = L.total_pnl_usd >= 0 ? "pos" : "neg";
+  const buyPnlCls  = L.buy.pnl_usd  >= 0 ? "pos" : "neg";
+  const sellPnlCls = L.sell.pnl_usd >= 0 ? "pos" : "neg";
+  return `
+    <div class="tt-head">
+      <span class="tt-side ${sideCls}">${t.direction === "long" ? "LONG SPREAD" : "SHORT SPREAD"}</span>
+      <span class="tt-idx">#${t.idx} · ${roleTxt} · ${t.entry_date} → ${t.exit_date}</span>
+    </div>
+    <div class="tt-summary">${t.plain_summary || ""}</div>
+
+    <div class="tt-leg-block">
+      <div class="tt-leg-h">LEG 1 — <b class="tt-buy">BUY</b> ${L.buy.name}</div>
+      <div class="tt-grid">
+        <span class="tt-lbl">entry</span> <span class="tt-val">${L.buy.entry.toFixed(2)}</span>
+        <span class="tt-lbl">exit</span>  <span class="tt-val">${L.buy.exit.toFixed(2)}</span>
+        <span class="tt-lbl">pts</span>   <span class="tt-val ${buyPnlCls}">${L.buy.pts >= 0 ? "+" : ""}${L.buy.pts.toFixed(2)}</span>
+        <span class="tt-lbl">P&amp;L</span> <span class="tt-val ${buyPnlCls}">${_moneyFmt(L.buy.pnl_usd)}</span>
+      </div>
+    </div>
+
+    <div class="tt-leg-block">
+      <div class="tt-leg-h">LEG 2 — <b class="tt-sell">SELL</b> ${L.sell.name}</div>
+      <div class="tt-grid">
+        <span class="tt-lbl">entry</span> <span class="tt-val">${L.sell.entry.toFixed(2)}</span>
+        <span class="tt-lbl">exit</span>  <span class="tt-val">${L.sell.exit.toFixed(2)}</span>
+        <span class="tt-lbl">pts</span>   <span class="tt-val ${sellPnlCls}">${L.sell.pts >= 0 ? "+" : ""}${L.sell.pts.toFixed(2)}</span>
+        <span class="tt-lbl">P&amp;L</span> <span class="tt-val ${sellPnlCls}">${_moneyFmt(L.sell.pnl_usd)}</span>
+      </div>
+    </div>
+
+    <div class="tt-total ${totalCls}">
+      TOTAL P&amp;L (1 contract): <b>${_moneyFmt(L.total_pnl_usd)}</b>
+      · spread: ${t.entry_price.toFixed(2)} → ${t.exit_price.toFixed(2)} pts
+      · return ${t.return_pct >= 0 ? "+" : ""}${t.return_pct.toFixed(2)}%
+    </div>
+    <div class="tt-foot">${L.point_value ? `$${L.point_value}/pt` : ""} · bars: ${t.bars} · outcome: <span class="tt-outcome ${t.outcome}">${t.outcome}</span></div>`;
+}
+
+function updateCoverageBanner(trades, candles, intraday, markersDrawn) {
+  const totalTrades = (trades || []).length;
+  // Remove any prior banner
+  const wrap = document.querySelector(".chart-wrap");
+  const old = wrap?.querySelector(".coverage-banner");
+  if (old) old.remove();
+  if (!totalTrades || !candles.length) return;
+
+  // Chart visible window
+  const firstT = candles[0].time, lastT = candles[candles.length - 1].time;
+  const fmt = (t) => typeof t === "string" ? t
+    : new Date(t * 1000).toLocaleDateString("en-US",
+        { timeZone: "America/New_York", month:"short", day:"2-digit", year:"numeric" });
+
+  let banner = "";
+  let cls = "";
+  if (markersDrawn === 0) {
+    banner = `0 of ${totalTrades} backtest trades fall inside this chart window ` +
+             `(${fmt(firstT)} → ${fmt(lastT)}). ` +
+             (intraday
+               ? "Backtest is daily, this TF's data window is too narrow to overlap. " +
+                 "Switch to 1D for full trade history."
+               : "Try a longer lookback.");
+    cls = "warn";
+  } else if (markersDrawn < totalTrades) {
+    banner = `📊 showing ${markersDrawn} of ${totalTrades} trades — ` +
+             `chart covers ${fmt(firstT)} → ${fmt(lastT)}. ` +
+             `Switch to 1D for all trades.`;
+    cls = "info";
+  }
+  if (!banner) return;
+  const div = document.createElement("div");
+  div.className = "coverage-banner " + cls;
+  div.textContent = banner;
+  const chartEl = document.getElementById("priceChart");
+  wrap.insertBefore(div, chartEl);
+}
+
+// Map trade entry/exit dates onto a candle.time value the chart can locate.
+// Daily charts use BusinessDay strings ("YYYY-MM-DD"). Intraday charts use
+// UNIX seconds — we snap each YYYY-MM-DD to the first candle whose NY-local
+// date matches that date.
+function _intradayDateMap(candles) {
+  const map = new Map();          // "YYYY-MM-DD" → first matching candle.time
+  for (const c of candles) {
+    const d = new Date(c.time * 1000);
+    const dateStr = d.toLocaleDateString("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric", month: "2-digit", day: "2-digit",
+    });
+    if (!map.has(dateStr)) map.set(dateStr, c.time);
+  }
+  return map;
+}
+
+function _filterTradesByMode(trades) {
+  switch (_markerMode) {
+    case "off":    return [];
+    case "wins":   return trades.filter(t => t.return_pct > 0);
+    case "losses": return trades.filter(t => t.return_pct < 0);
+    case "top20": {
+      const sorted = trades.slice()
+        .sort((a, b) => Math.abs(b.return_pct) - Math.abs(a.return_pct));
+      return sorted.slice(0, 20);
+    }
+    default:       return trades;  // "auto" + "all" both show all initially
+  }
+}
+
+function buildMarkers(trades, candles, intraday) {
+  const filtered = _filterTradesByMode(trades);
+  const totalShown = filtered.length;
+  const autoDense = totalShown > _AUTO_DECIMATE_AT && _markerMode === "auto";
+  const showLabels = _markerLabels !== null ? _markerLabels : !autoDense;
+  const showExits  = _markerExits  !== null ? _markerExits  : !autoDense;
+
+  const meta = document.getElementById("markerMeta");
+  if (meta) {
+    let m = `${totalShown}/${trades.length} markers`;
+    if (autoDense) m += " · auto-decimated";
+    meta.textContent = m;
+  }
+  // sync checkboxes (visual reflects effective state)
+  const lblBox = document.getElementById("markerLabels");
+  const extBox = document.getElementById("markerExits");
+  if (lblBox && _markerLabels === null) lblBox.checked = showLabels;
+  if (extBox && _markerExits  === null) extBox.checked = showExits;
+
+  if (!totalShown) return [];
+
+  const markers = [];
+  let resolve;
+  if (intraday) {
+    const dmap = _intradayDateMap(candles);
+    resolve = (dateStr) => dmap.get(dateStr) ?? null;
+  } else {
+    resolve = (dateStr) => dateStr;
+  }
+  for (const t of filtered) {
+    const entryT = resolve(t.entry_date);
+    const exitT  = resolve(t.exit_date);
+    const isLong = t.direction === "long";
+    if (entryT != null) {
+      markers.push({
+        time: entryT,
+        position: isLong ? "belowBar" : "aboveBar",
+        color: isLong ? "#60a5fa" : "#f87171",
+        shape: isLong ? "arrowUp" : "arrowDown",
+        text: showLabels ? t.direction.toUpperCase() : "",
+      });
+    }
+    if (showExits && exitT != null) {
+      markers.push({
+        time: exitT,
+        position: "inBar",
+        color: t.return_pct > 0 ? "#34d399" : "#f87171",
+        shape: "circle",
+        text: showLabels
+          ? ((t.return_pct >= 0 ? "+" : "") + t.return_pct.toFixed(1) + "%")
+          : "",
+      });
+    }
+  }
+  markers.sort((a, b) => {
+    const av = typeof a.time === "string" ? a.time : String(a.time);
+    const bv = typeof b.time === "string" ? b.time : String(b.time);
+    return av.localeCompare(bv, undefined, { numeric: true });
+  });
+  return markers;
+}
+
+function refreshMarkers() {
+  if (!_priceChartCandleSeries || !_currentDetail) return;
+  const intraday = _currentTf !== "1d";
+  const candles = _lastCandlesDrawn || _currentDetail.candles;
+  if (!candles) return;
+  const trades = _currentDetail.trades || [];
+  const markers = buildMarkers(trades, candles, intraday);
+  _priceChartCandleSeries.setMarkers(markers);
+  updateCoverageBanner(trades, candles, intraday, markers.length / 2);
+  // Tooltip index follows the FULL trade list (not filtered) so hover always
+  // shows detail even for hidden trades on shared bars. Re-wire if needed.
+  _wireTradeTooltip(_priceChart, trades, candles, intraday);
+}
+
+// Format a Lightweight-Charts time value as New York local time.
+function formatNyTime(t, intraday, ctx) {
+  if (typeof t === "string") return t;                  // BusinessDay string
+  if (typeof t === "object" && t.year != null) {
+    return `${t.year}-${String(t.month).padStart(2,"0")}-${String(t.day).padStart(2,"0")}`;
+  }
+  const d = new Date(t * 1000);
+  if (intraday) {
+    return d.toLocaleString("en-US", {
+      timeZone: "America/New_York",
+      month: "short", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hour12: false,
+    });
+  }
+  return d.toLocaleDateString("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric", month: "short", day: "2-digit",
+  });
+}
+
+function renderTfBar() {
+  const bar = document.getElementById("tfBar");
+  bar.innerHTML = "";
+  const inst = _currentDetail?.instrument || "ES";
+  const unavail = UNAVAIL_TF_PER_INST[inst] || [];
+  for (const tf of TIMEFRAMES) {
+    const isUnavail = unavail.includes(tf);
+    const b = document.createElement("button");
+    b.className = "tf-btn"
+      + (tf === _currentTf ? " active" : "")
+      + (isUnavail ? " unavail" : "");
+    b.textContent = tf;
+    b.title = isUnavail
+      ? `${tf} not available for ${inst}`
+      : `switch chart to ${tf} (NY time)`;
+    b.addEventListener("click", () => {
+      if (isUnavail) return;
+      switchTimeframe(tf);
+    });
+    bar.appendChild(b);
+  }
+  const meta = document.createElement("div");
+  meta.className = "tf-meta";
+  meta.textContent = "all times America/New_York";
+  bar.appendChild(meta);
+}
+
+async function switchTimeframe(tf) {
+  if (!_currentDetail) return;
+  _currentTf = tf;
+  renderTfBar();
+  updateChartTfLabel();
+  const el = document.getElementById("priceChart");
+
+  // Spread chart source — no intraday spread data available; only daily series
+  // computed in the backtest. Force 1d when spread source active.
+  if (_chartSource === "spread") {
+    if (tf !== "1d") {
+      const oldWarn = document.querySelector(".tf-warn");
+      if (oldWarn) oldWarn.remove();
+      const w = document.createElement("div");
+      w.className = "tf-warn";
+      w.textContent = `⚠ spread series only available daily — switch to ES underlying for ${tf}`;
+      el.parentNode.insertBefore(w, el);
+      return;
+    }
+    drawPriceChart(_currentDetail.spread_candles, false,
+                   _currentDetail.trades || []);
+    return;
+  }
+
+  el.innerHTML = '<div class="trade-loading">loading ' + tf + '…</div>';
+  try {
+    const r = await fetch("/api/strategies/candles", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instrument: _currentDetail.instrument, timeframe: tf }),
+    });
+    const data = await r.json();
+    if (!data.bars || !data.bars.length) {
+      el.innerHTML = `<div class="trade-loading" style="color:var(--warn);">
+        ${tf}: ${(data.warnings||[]).join(" · ") || "no bars"}</div>`;
+      return;
+    }
+    const oldWarn = document.querySelector(".tf-warn");
+    if (oldWarn) oldWarn.remove();
+    if (data.warnings && data.warnings.length) {
+      const w = document.createElement("div");
+      w.className = "tf-warn";
+      w.textContent = "⚠ " + data.warnings.join(" · ") + " · source: " + data.source;
+      el.parentNode.insertBefore(w, el);
+    }
+    drawPriceChart(data.bars, !!data.intraday, _currentDetail.trades || []);
+    _logChartGaps(data);
+  } catch (e) {
+    el.innerHTML = `<div class="trade-loading" style="color:var(--sell);">error: ${e}</div>`;
+  }
+}
+
+function _logChartGaps(data) {
+  if (!data || !data.gap_summary) return;
+  const s = data.gap_summary;
+  const totalLabel =
+    `weekend=${s.normal_weekend} · holiday=${s.normal_holiday} · ` +
+    `daily_break=${s.normal_daily_break} · suspicious=${s.suspicious_missing_data}`;
+  console.log(`[chart-gaps ${data.instrument} ${data.timeframe}] ${totalLabel}`);
+  if (data.gaps && data.gaps.length) {
+    console.table(data.gaps.slice(0, 10));
+  }
+  // Show small badge in chart head if any suspicious gaps detected.
+  const label = document.getElementById("chartTfLabel");
+  if (!label) return;
+  // Strip prior badge
+  const oldBadge = document.getElementById("gapBadge");
+  if (oldBadge) oldBadge.remove();
+  if (s.suspicious_missing_data > 0) {
+    const badge = document.createElement("span");
+    badge.id = "gapBadge";
+    badge.title = "Click to see detected gaps in the browser console";
+    badge.style.cssText = "margin-left:.5rem; padding:.05rem .35rem; " +
+      "background:var(--warn); color:#0a0e16; border-radius:2px; " +
+      "font-size:.6rem; font-weight:700; cursor:help;";
+    badge.textContent = `⚠ ${s.suspicious_missing_data} suspicious gap${s.suspicious_missing_data === 1 ? "" : "s"}`;
+    label.parentElement.appendChild(badge);
+  }
+}
+
+function switchChartSource(src) {
+  if (!_currentDetail) return;
+  _chartSource = src;
+  renderSourceBar();
+  updateChartTfLabel();
+  // Reset TF to 1d when switching to spread (spread is daily only)
+  if (src === "spread") _currentTf = "1d";
+  renderTfBar();
+  if (src === "spread") {
+    drawPriceChart(_currentDetail.spread_candles, false,
+                   _currentDetail.trades || []);
+    const oldWarn = document.querySelector(".tf-warn");
+    if (oldWarn) oldWarn.remove();
+  } else {
+    switchTimeframe(_currentTf);
+  }
+}
+
+function renderEquityChart(equity, benchmark) {
+  const el = document.getElementById("equityChart");
+  el.innerHTML = "";
+  _eqChart = LightweightCharts.createChart(el, {
+    width: el.clientWidth, height: 140,
+    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
+    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
+    rightPriceScale: { borderColor: "#1e293b" },
+    timeScale: { borderColor: "#1e293b", timeVisible: false },
+    crosshair: { mode: 1 },
+  });
+  if (benchmark && benchmark.length) {
+    const bh = _eqChart.addLineSeries({
+      color: "#64748b", lineWidth: 1, lineStyle: 2,  // dashed muted line
+    });
+    bh.setData(benchmark);
+  }
+  const ls = _eqChart.addAreaSeries({
+    lineColor: "#fbbf24", topColor: "rgba(251,191,36,.3)",
+    bottomColor: "rgba(251,191,36,.02)", lineWidth: 2,
+  });
+  ls.setData(equity);
+  _eqChart.timeScale().fitContent();
+}
+
+function renderTradeSection(d) {
+  const sw = document.getElementById("mTradeSummary");
+  const trades = d.trades || [];
+  const cnt = document.getElementById("mTradeCount");
+  cnt.textContent = trades.length + " trades";
+  if (!trades.length) {
+    sw.innerHTML = `
+      <div><div class="lbl">status</div><div class="val">${d.status}</div></div>
+      <div><div class="lbl">trades</div><div class="val">0</div></div>`;
+    document.getElementById("mFilterCount").textContent = "—";
+    document.getElementById("mTradeTable").querySelector("tbody").innerHTML =
+      '<tr><td colspan="16" class="trade-loading">no per-instrument trade log — ' +
+      'multi-asset / portfolio strategy. See metrics tiles above for portfolio-level results.</td></tr>';
+    return;
+  }
+  const longs  = trades.filter(t => t.direction === "long");
+  const shorts = trades.filter(t => t.direction === "short");
+  const wins   = trades.filter(t => t.return_pct > 0);
+  const losses = trades.length - wins.length;
+  const bestT  = trades.reduce((b, t) => (t.return_pct > (b?.return_pct ?? -Infinity) ? t : b), null);
+  const worstT = trades.reduce((b, t) => (t.return_pct < (b?.return_pct ?? Infinity) ? t : b), null);
+  const avgBars = trades.reduce((s, t) => s + t.bars, 0) / trades.length;
+  const avgMfe  = trades.reduce((s, t) => s + t.mfe_pct, 0) / trades.length;
+  const avgMae  = trades.reduce((s, t) => s + t.mae_pct, 0) / trades.length;
+  const avgEff  = trades.reduce((s, t) => s + (t.efficiency||0), 0) / trades.length;
+
+  sw.innerHTML = `
+    <div class="ts-group">
+      <div class="ts-group-title">Counts</div>
+      <div class="ts-row">
+        <div><div class="lbl">Trades</div><div class="val">${trades.length}</div></div>
+        <div><div class="lbl">Avg Hold</div><div class="val">${avgBars.toFixed(1)} bars</div></div>
+        <div><div class="lbl">Long / Short</div><div class="val">${longs.length} / ${shorts.length}</div></div>
+        <div><div class="lbl">Wins / Losses</div><div class="val">
+          <span class="pos">${wins.length}</span> / <span class="neg">${losses}</span></div></div>
+      </div>
+    </div>
+    <div class="ts-group">
+      <div class="ts-group-title">Extremes</div>
+      <div class="ts-row">
+        <div><div class="lbl">Best Trade</div><div class="val pos">+${bestT.return_pct.toFixed(2)}%</div></div>
+        <div><div class="lbl">Worst Trade</div><div class="val neg">${worstT.return_pct.toFixed(2)}%</div></div>
+      </div>
+    </div>
+    <div class="ts-group">
+      <div class="ts-group-title">Excursion</div>
+      <div class="ts-row">
+        <div><div class="lbl">Avg MFE</div><div class="val pos">+${avgMfe.toFixed(2)}%</div></div>
+        <div><div class="lbl">Avg MAE</div><div class="val neg">${avgMae.toFixed(2)}%</div></div>
+      </div>
+      <div class="ts-full">
+        <div class="lbl">Trade Efficiency (avg)</div>
+        <div class="val ${avgEff>=50?'pos':avgEff<0?'neg':''}">${avgEff.toFixed(1)}%<span class="sub">of MFE captured</span></div>
+      </div>
+    </div>`;
+
+  renderTradeTable();
+}
+
+function filteredTrades() {
+  const trades = (_currentDetail?.trades || []).slice();
+  switch (_tradeFilter) {
+    case "long":  return trades.filter(t => t.direction === "long");
+    case "short": return trades.filter(t => t.direction === "short");
+    case "win":   return trades.filter(t => t.return_pct > 0);
+    case "loss":  return trades.filter(t => t.return_pct < 0);
+    default:      return trades;
+  }
+}
+
+function renderTradeTable() {
+  const trades = filteredTrades();
+  const k = _tradeSort.k, dir = _tradeSort.dir === "asc" ? 1 : -1;
+  trades.sort((a, b) => {
+    const av = a[k], bv = b[k];
+    if (typeof av === "number") return (av - bv) * dir;
+    return String(av).localeCompare(String(bv)) * dir;
+  });
+  document.getElementById("mFilterCount").textContent =
+    trades.length + " of " + (_currentDetail?.trades?.length || 0);
+
+  // mark sort header
+  document.querySelectorAll("#mTradeTable th.sortable").forEach(th => {
+    const isActive = th.getAttribute("data-k") === k;
+    th.innerHTML = th.textContent.replace(/[↑↓]\s*$/, "") +
+      (isActive ? ` <span class="sort-mark">${dir > 0 ? "↑" : "↓"}</span>` : "");
+  });
+
+  // MAE/MFE bar widths normalized
+  const maxAbs = Math.max(
+    ...trades.map(t => Math.max(Math.abs(t.mfe_pct), Math.abs(t.mae_pct))), 0.001);
+
+  const tbody = document.getElementById("mTradeTable").querySelector("tbody");
+  if (!trades.length) {
+    tbody.innerHTML = '<tr><td colspan="16" class="trade-loading">no trades match filter</td></tr>';
+    return;
+  }
+  tbody.innerHTML = trades.map(t => {
+    const wc = t.return_pct > 0 ? "win" : t.return_pct < 0 ? "loss" : "";
+    const rc = t.return_pct > 0 ? "pos" : t.return_pct < 0 ? "neg" : "";
+    const effC = t.efficiency >= 50 ? "pos" : t.efficiency < 0 ? "neg" : "";
+    const mfeW = (Math.abs(t.mfe_pct) / maxAbs * 100).toFixed(0);
+    const maeW = (Math.abs(t.mae_pct) / maxAbs * 100).toFixed(0);
+    const rrCls = t.rr_ratio >= 1.5 ? "rr-good" : "rr-bad";
+    return `
+      <tr class="${wc}" data-trade-idx="${t.idx}">
+        <td>${t.idx}</td>
+        <td>${t.entry_date}</td>
+        <td class="dir-${t.direction}">${t.direction.toUpperCase()}</td>
+        <td class="num">${t.entry_price.toFixed(2)}</td>
+        <td class="num stop-px">${t.stop_price.toFixed(2)}</td>
+        <td class="num target-px">${t.target_price.toFixed(2)}</td>
+        <td class="num ${rrCls}">${t.rr_ratio.toFixed(2)}</td>
+        <td>${t.exit_date}</td>
+        <td class="num">${t.exit_price.toFixed(2)}</td>
+        <td><span class="outcome-chip ${t.outcome}">${t.outcome}</span></td>
+        <td class="num">${t.bars}</td>
+        <td class="num ${rc}">${t.return_pct >= 0 ? "+" : ""}${t.return_pct.toFixed(2)}%</td>
+        <td class="num ${rc}">${t.r_multiple.toFixed(2)}</td>
+        <td class="num pos">
+          <span class="mfe-mae-bar"><span class="mfe" style="width:${mfeW}%"></span></span>
+          +${t.mfe_pct.toFixed(2)}%
+        </td>
+        <td class="num neg">
+          <span class="mfe-mae-bar"><span class="mae" style="width:${maeW}%"></span></span>
+          ${t.mae_pct.toFixed(2)}%
+        </td>
+        <td class="num ${effC}">${t.efficiency.toFixed(0)}%</td>
+      </tr>`;
+  }).join("");
+
+  // click row → highlight + draw stop/target priceLines on price chart
+  tbody.querySelectorAll("tr[data-trade-idx]").forEach(tr => {
+    tr.style.cursor = "pointer";
+    tr.addEventListener("click", () => {
+      tbody.querySelectorAll("tr").forEach(r => r.classList.remove("active-trade"));
+      tr.classList.add("active-trade");
+      const idx = parseInt(tr.getAttribute("data-trade-idx"), 10);
+      const trade = (_currentDetail?.trades || []).find(x => x.idx === idx);
+      if (trade) highlightTradeOnChart(trade);
+    });
+  });
+}
+
+let _tradePriceLines = [];
+
+function highlightTradeOnChart(trade) {
+  if (!_priceChart || !_priceChartCandleSeries) return;
+  // Apply price-lines + banner + state (re-resolves prices against current
+  // chart source). Then run the one-shot auto-focus for this user action.
+  _applyTradeDecorations(trade);
+  focusSelectedTrade();
+  _updateChartViewButtons();
+}
+
+// Pure decoration application: removes stale price lines, computes prices for
+// the CURRENT chart source (spread vs. underlying leg), creates new lines,
+// updates the inspector banner, and writes _selectedTradeForOverlay.
+// Does NOT change the chart viewport. Safe to call repeatedly with the same
+// trade — idempotent against current chart state.
+function _applyTradeDecorations(trade) {
+  if (!_priceChart || !_priceChartCandleSeries || !trade) return;
+  const series = _priceChartCandleSeries;
+
+  // Remove previous lines
+  for (const line of _tradePriceLines) {
+    try { series.removePriceLine(line); } catch (e) {}
+  }
+  _tradePriceLines = [];
+
+  // Determine which prices to display.
+  // On spread-chart source, entry/stop/target/exit are in spread points,
+  // matching the chart's y-axis. On underlying ES candles for a spread
+  // strategy, we use the leg-1 (BUY leg) prices instead, since the spread
+  // values won't line up with the ES y-axis.
+  let entry = trade.entry_price;
+  let stop  = trade.stop_price;
+  let target = trade.target_price;
+  let exit  = trade.exit_price;
+  let labelTag = "spread";
+  let syntheticRisk = false;
+  const isSpreadMode = (_chartSource === "spread");
+  const isSpreadStrat = !!(trade.legs);
+  if (isSpreadStrat && !isSpreadMode) {
+    // ES underlying view for spread strategy: show BUY leg's actual prices
+    // and synthesize stop/target on the leg's price scale so risk-reward
+    // rectangles render correctly on the ES y-axis.
+    entry = trade.legs.buy.entry;
+    exit  = trade.legs.buy.exit;
+    labelTag = trade.legs.buy.name;
+    // Use the leg's ATR proxy = max(daily ATR estimate, 0.4% of price).
+    // For ES that's ~30 pts at 7000. 2×ATR stop, 3×ATR target = 1.5R.
+    const atr = Math.max(entry * 0.004, 30);
+    if (trade.direction === "long") {
+      stop   = entry - 2 * atr;
+      target = entry + 3 * atr;
+    } else {
+      stop   = entry + 2 * atr;
+      target = entry - 3 * atr;
+    }
+    syntheticRisk = true;
+  }
+
+  _tradePriceLines.push(series.createPriceLine({
+    price: entry, color: "#60a5fa", lineWidth: 1, lineStyle: 0,
+    axisLabelVisible: true,
+    title: `ENTRY ${entry.toFixed(2)}`,
+  }));
+  if (stop != null) {
+    _tradePriceLines.push(series.createPriceLine({
+      price: stop, color: "#f87171", lineWidth: 1, lineStyle: 2,
+      axisLabelVisible: true,
+      title: (syntheticRisk ? "SL~ " : "SL ") + stop.toFixed(2),
+    }));
+  }
+  if (target != null) {
+    _tradePriceLines.push(series.createPriceLine({
+      price: target, color: "#34d399", lineWidth: 1, lineStyle: 2,
+      axisLabelVisible: true,
+      title: (syntheticRisk ? "TP~ " : "TP ") + target.toFixed(2),
+    }));
+  }
+  _tradePriceLines.push(series.createPriceLine({
+    price: exit, color: "#fbbf24", lineWidth: 1, lineStyle: 0,
+    axisLabelVisible: true,
+    title: `EXIT ${exit.toFixed(2)}`,
+  }));
+
+  // Update selected-trade banner (inspector card)
+  _updateSelectedBanner(trade, labelTag);
+
+  // Single source of truth for overlay redraw + Fit Selected button.
+  _selectedTradeForOverlay = {
+    trade, entry, stop, target, exit,
+    drawRectangles: (stop != null && target != null),
+    timeWindowBand: false,
+    legTag: labelTag,
+    syntheticRisk,
+  };
+}
+
+// Re-apply decorations + overlay against the freshly redrawn chart. Used after
+// a TF switch or chart-source switch so the selected trade stays visible without
+// the user having to re-click the marker. Preserves the current viewport — no
+// time-range focus, no price-axis override; user can click "Fit Selected" if
+// they want to zoom in.
+function restoreSelectedTradeDecorations() {
+  const sel = _selectedTradeForOverlay;
+  if (!sel || !sel.trade) return false;
+  _applyTradeDecorations(sel.trade);
+  // Defer overlay draw a frame so LWC's setData/setMarkers settle and the
+  // timeScale can resolve entry/exit coordinates.
+  requestAnimationFrame(() => {
+    redrawTradeOverlay();
+    setTimeout(redrawTradeOverlay, 80);
+  });
+  _updateChartViewButtons();
+  return true;
+}
+
+// One-shot auto-focus for the currently selected trade. Idempotent — manual
+// pan/zoom is not overridden because this is only called from explicit user
+// actions: marker click, "Fit Selected" button.
+function focusSelectedTrade() {
+  const sel = _selectedTradeForOverlay;
+  if (!sel || !_priceChart || !_priceChartCandleSeries) return false;
+  const { trade, entry, stop, target, exit } = sel;
+  const candles = _lastCandlesDrawn || _currentDetail?.candles || [];
+
+  // TIME RANGE — center window on trade midpoint, per-TF buffer each side.
+  const _focusFn = () => {
+    if (!candles.length || !_priceChart) return;
+    const targetTimes = _resolveTradeTimesOnChart(trade, candles);
+    const entryIdx = targetTimes.entryIdx;
+    const exitIdx  = targetTimes.exitIdx;
+    if (entryIdx < 0 || exitIdx < 0) return;
+    const tradeBars = Math.max(1, exitIdx - entryIdx + 1);
+    const PAD_BY_TF = {
+      "1m": 15, "5m": 12, "10m": 12, "15m": 10, "30m": 10,
+      "1h":  8, "4h":  8, "1d": 10,
+    };
+    const sidePad   = PAD_BY_TF[_currentTf] || 10;
+    const tradeMidIdx = (entryIdx + exitIdx) / 2;
+    const halfWindow  = sidePad + Math.ceil(tradeBars / 2);
+    let from = Math.round(tradeMidIdx - halfWindow);
+    let to   = Math.round(tradeMidIdx + halfWindow);
+    const maxIdx = candles.length - 1;
+    if (from < 0) { to = Math.min(maxIdx, to + (-from)); from = 0; }
+    if (to > maxIdx) {
+      from = Math.max(0, from - (to - maxIdx));
+      to = maxIdx;
+    }
+    _priceChart.timeScale().setVisibleRange({
+      from: candles[from].time, to: candles[to].time,
+    });
+  };
+  _focusFn();
+  requestAnimationFrame(_focusFn);
+  setTimeout(_focusFn, 120);
+
+  // PRICE RANGE — fit entry/exit/stop/target with 20% pad via autoscaleInfoProvider.
+  const focusPrices = [entry, exit, stop, target].filter(v => v != null && isFinite(v));
+  if (focusPrices.length >= 2) {
+    const minV = Math.min(...focusPrices);
+    const maxV = Math.max(...focusPrices);
+    const span = Math.max(maxV - minV, Math.abs(entry) * 0.001);
+    const padPx = span * 0.20;
+    const lo = minV - padPx;
+    const hi = maxV + padPx;
+    _priceChartCandleSeries.applyOptions({
+      autoscaleInfoProvider: () => ({
+        priceRange: { minValue: lo, maxValue: hi },
+      }),
+    });
+  }
+
+  requestAnimationFrame(() => {
+    redrawTradeOverlay();
+    setTimeout(redrawTradeOverlay, 80);
+  });
+  return true;
+}
+
+// Restore the broader default chart view. Does NOT clear the selected trade
+// — price lines and overlay stay drawn; only the viewport returns to fitContent.
+function resetChartView() {
+  if (!_priceChart || !_priceChartCandleSeries) return;
+  // Drop the trade-focused price-range override so LWC auto-scales to candles.
+  try {
+    _priceChartCandleSeries.applyOptions({ autoscaleInfoProvider: undefined });
+  } catch (e) {}
+  _priceChart.timeScale().fitContent();
+  // Redraw overlay rectangles against the new viewport.
+  requestAnimationFrame(() => {
+    redrawTradeOverlay();
+    setTimeout(redrawTradeOverlay, 80);
+  });
+}
+
+function _updateChartViewButtons() {
+  const fitBtn = document.getElementById("chartFitBtn");
+  if (!fitBtn) return;
+  const hasSel = !!_selectedTradeForOverlay;
+  fitBtn.disabled = !hasSel;
+  fitBtn.classList.toggle("disabled", !hasSel);
+}
+
+function _resolveTradeTimesOnChart(trade, candles) {
+  const intraday = _currentTf !== "1d";
+  if (!intraday) {
+    return {
+      entryIdx: candles.findIndex(c => c.time === trade.entry_date),
+      exitIdx:  candles.findIndex(c => c.time === trade.exit_date),
+    };
+  }
+  // Intraday: find first candle whose NY date matches entry_date, and the
+  // first candle that matches exit_date (NOT last — for a 1-bar daily trade
+  // exit_date == entry_date, so we want entry==exit on same intraday bar).
+  const dateOf = (unix) => new Date(unix * 1000).toLocaleDateString("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric", month: "2-digit", day: "2-digit",
+  });
+  let entryIdx = -1, exitIdx = -1;
+  for (let i = 0; i < candles.length; i++) {
+    const d = dateOf(candles[i].time);
+    if (entryIdx < 0 && d === trade.entry_date) entryIdx = i;
+    if (exitIdx  < 0 && d === trade.exit_date)  exitIdx  = i;
+    if (entryIdx >= 0 && exitIdx >= 0) break;
+  }
+  return { entryIdx, exitIdx };
+}
+
+function _humanizeDuration(bars, tf) {
+  if (tf === "1d") {
+    return `${bars} bar${bars === 1 ? "" : "s"} · ${bars} day${bars === 1 ? "" : "s"}`;
+  }
+  const minsPerBar = { "1m":1, "5m":5, "10m":10, "15m":15, "30m":30,
+                        "1h":60, "4h":240 }[tf] || 1;
+  const totalMin = bars * minsPerBar;
+  if (totalMin < 60)  return `${bars} bars · ${totalMin}m`;
+  const h = Math.floor(totalMin / 60), m = totalMin % 60;
+  if (totalMin < 1440) return `${bars} bars · ${h}h${m ? " " + m + "m" : ""}`;
+  const d = Math.floor(totalMin / 1440);
+  return `${bars} bars · ${d}d`;
+}
+
+function _pointValueForInstrument(instrument) {
+  const map = { ES: 50, ES_F: 50, MES: 5, NQ: 20, NQM6: 20, GC: 100,
+                CL: 1000, SPY: 1 };
+  return map[(instrument || "ES").toUpperCase()] || 1;
+}
+
+function _updateSelectedBanner(trade, labelTag) {
+  let el = document.getElementById("selectedTradeBanner");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "selectedTradeBanner";
+    el.className = "selected-banner";
+    const chartEl = document.getElementById("priceChart");
+    chartEl.parentElement.insertBefore(el, chartEl);
+  }
+  const sideCls = trade.direction === "long" ? "buy" : "sell";
+  const sideTxt = trade.direction === "long" ? "BOUGHT" : "SOLD SHORT";
+  const retCls  = trade.return_pct > 0 ? "pos" : "neg";
+  const stopShown = (_chartSource === "spread" || !trade.legs);
+  const targetShown = stopShown;
+
+  // Use spread or leg prices based on chart source
+  const entryPx = (_chartSource === "spread" || !trade.legs)
+                  ? trade.entry_price : trade.legs.buy.entry;
+  const exitPx  = (_chartSource === "spread" || !trade.legs)
+                  ? trade.exit_price : trade.legs.buy.exit;
+
+  // $ risk/reward — point value × pts (use spread leg point_value if present)
+  const pv = trade.legs?.point_value || _pointValueForInstrument(
+    _currentDetail?.instrument || "ES");
+  const riskPts   = Math.abs(entryPx - trade.stop_price);
+  const rewardPts = Math.abs(trade.target_price - entryPx);
+  const riskUsd   = riskPts   * pv;
+  const rewardUsd = rewardPts * pv;
+  const realizedPts = (trade.direction === "long")
+    ? (exitPx - entryPx) : (entryPx - exitPx);
+  const realizedUsd = realizedPts * pv;
+
+  // R-progress: fraction of risk realized (positive = toward TP, negative = toward SL)
+  const rRealized = (riskPts > 0) ? (realizedPts / riskPts) : 0;
+
+  // Humanized duration
+  const dur = _humanizeDuration(trade.bars, _currentTf);
+
+  const pnlSign = realizedUsd >= 0 ? "+" : "−";
+  const pnlAbs  = Math.abs(realizedUsd);
+  const pnlCls  = realizedUsd >= 0 ? "pos" : "neg";
+  const fmtUsd  = (n) => "$" + Math.round(n).toLocaleString();
+  const legTag  = labelTag || "";
+
+  el.innerHTML = `
+    <div class="sb-header">
+      <span class="sb-chip ${sideCls}">${sideTxt}</span>
+      <span class="sb-trade-id">Trade #${trade.idx}</span>
+      ${legTag ? `<span class="sb-leg">· ${escapeHtml(legTag)}</span>` : ""}
+      <span class="sb-outcome">${escapeHtml(trade.outcome.toUpperCase())}</span>
+      <span class="sb-pnl ${pnlCls}">${pnlSign}${fmtUsd(pnlAbs)}</span>
+      <button class="sb-clear" onclick="clearSelectedTrade()" title="Clear overlay">Clear ✕</button>
+    </div>
+    <div class="sb-grid">
+      <div class="sb-cell">
+        <div class="lbl">Entry</div>
+        <div class="val">${entryPx.toFixed(2)}</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">Exit</div>
+        <div class="val">${exitPx.toFixed(2)}</div>
+      </div>
+      ${stopShown ? `
+      <div class="sb-cell">
+        <div class="lbl">Stop</div>
+        <div class="val neg">${trade.stop_price.toFixed(2)}</div>
+      </div>` : ""}
+      ${targetShown ? `
+      <div class="sb-cell">
+        <div class="lbl">Target</div>
+        <div class="val pos">${trade.target_price.toFixed(2)}</div>
+      </div>` : ""}
+      <div class="sb-cell">
+        <div class="lbl">Result</div>
+        <div class="val ${retCls}">${trade.return_pct >= 0 ? "+" : ""}${trade.return_pct.toFixed(2)}%</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">R Multiple</div>
+        <div class="val ${rRealized >= 0 ? "pos" : "neg"}">${rRealized >= 0 ? "+" : ""}${rRealized.toFixed(2)}</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">Risk</div>
+        <div class="val muted">${fmtUsd(riskUsd)}</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">Reward</div>
+        <div class="val muted">${fmtUsd(rewardUsd)}</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">MFE</div>
+        <div class="val pos">+${trade.mfe_pct.toFixed(2)}%</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">MAE</div>
+        <div class="val neg">${trade.mae_pct.toFixed(2)}%</div>
+      </div>
+      <div class="sb-cell">
+        <div class="lbl">Held</div>
+        <div class="val muted">${escapeHtml(dur)}</div>
+      </div>
+    </div>`;
+  el.classList.add("show");
+}
+
+function clearSelectedTrade() {
+  if (_priceChartCandleSeries) {
+    for (const line of _tradePriceLines) {
+      try { _priceChartCandleSeries.removePriceLine(line); } catch (e) {}
+    }
+    _tradePriceLines = [];
+    // Restore default auto-scale (let candle range drive the price axis)
+    try {
+      _priceChartCandleSeries.applyOptions({ autoscaleInfoProvider: undefined });
+    } catch (e) {}
+  }
+  _selectedTradeForOverlay = null;
+  redrawTradeOverlay();
+  const el = document.getElementById("selectedTradeBanner");
+  if (el) el.classList.remove("show");
+  _updateChartViewButtons();
+}
+
+function redrawTradeOverlay() {
+  const svg = document.getElementById("tradeOverlay");
+  if (!svg) return;
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  if (!_selectedTradeForOverlay || !_priceChart || !_priceChartCandleSeries) return;
+  const { trade, entry, stop, target, exit, drawRectangles,
+          timeWindowBand, legTag } = _selectedTradeForOverlay;
+  const chartEl = document.getElementById("priceChart");
+  const w = chartEl.clientWidth, h = chartEl.clientHeight;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("width", w);
+  svg.setAttribute("height", h);
+
+  // Time coords (works for both BusinessDay strings + UNIX seconds).
+  // Source of truth: trade.entry_date + trade.exit_date — same object that
+  // populated the banner. Never derived from clicked marker or first marker.
+  const ts = _priceChart.timeScale();
+  const candles = _lastCandlesDrawn || _currentDetail?.candles || [];
+  const tt = _resolveTradeTimesOnChart(trade, candles);
+  const entryTime = tt.entryIdx >= 0 ? candles[tt.entryIdx].time : null;
+  const exitTime  = tt.exitIdx  >= 0 ? candles[tt.exitIdx].time  : null;
+  if (entryTime == null) {
+    console.warn(`[overlay] trade #${trade.idx} entry_date ${trade.entry_date} not in visible candle range`);
+    return;
+  }
+  const x1 = ts.timeToCoordinate(entryTime);
+  const x2 = exitTime != null ? ts.timeToCoordinate(exitTime) : null;
+  if (x1 == null) return;
+
+  // Bar pixel width derived from VISIBLE logical range — robust to zoom/pan.
+  // Using candles[0] off-screen returned bogus extreme values and stretched
+  // the box across the whole chart. Visible-range math always stays bounded.
+  const barSpan = Math.max(1, tt.exitIdx - tt.entryIdx);
+  let barPx = 8;
+  const vRange = ts.getVisibleLogicalRange();
+  if (vRange && vRange.to > vRange.from) {
+    const vw = chartEl.clientWidth;
+    barPx = Math.max(2, vw / (vRange.to - vRange.from));
+  }
+  const MIN_BARS = 10;
+  // Anchor strictly at entry (x1). NEVER extend leftward of entry.
+  const left = x1 - barPx * 0.5;
+  // True trade width (entry → exit). Single-bar trades extend forward only.
+  const trueRight = (x2 != null && x2 > x1)
+    ? x2 + barPx * 0.5
+    : left + barPx;
+  const minRight = left + MIN_BARS * barPx;
+  // Cap maximum forward extension at 30% of chart width to keep readable.
+  const maxRight = left + chartEl.clientWidth * 0.30;
+  const right = Math.min(maxRight, Math.max(trueRight, minRight));
+  const rectW = Math.max(barPx, right - left);
+
+  const series = _priceChartCandleSeries;
+  const yEntry = series.priceToCoordinate(entry);
+  const yExit  = exit != null ? series.priceToCoordinate(exit) : null;
+  if (yEntry == null) return;
+
+  // Minimal defs — no gradients, TradingView-style flat fills
+
+  // Time-window band (spread strategies in ES underlying view) — flat fill
+  if (timeWindowBand) {
+    const sideRGB = trade.direction === "long" ? "38,166,154" : "239,83,80";
+    svg.appendChild(_svgEl("rect", {
+      x: left, y: 0, width: rectW, height: h,
+      fill: `rgba(${sideRGB},.10)`,
+      stroke: `rgba(${sideRGB},.55)`, "stroke-width": "1",
+    }));
+  }
+
+  // TradingView "Long/Short Position" tool look:
+  //   - Flat semi-transparent green block (entry → target)
+  //   - Flat semi-transparent red block (entry → stop)
+  //   - Dashed white entry line through middle, no inline labels
+  //   - Price labels rendered via Lightweight-Charts priceLine (right axis)
+  if (drawRectangles && stop != null && target != null) {
+    // priceToCoordinate returns null when price is outside the visible Y
+    // range. Clamp those to viewport edges so the partial rectangle still
+    // renders correctly anchored at yEntry — never abort the draw.
+    let yTarget = series.priceToCoordinate(target);
+    let yStop   = series.priceToCoordinate(stop);
+    if (yTarget == null) {
+      yTarget = (trade.direction === "long") ? 0 : h;  // long: target above → top edge
+    }
+    if (yStop == null) {
+      yStop = (trade.direction === "long") ? h : 0;    // long: stop below → bottom edge
+    }
+
+    // Profit zone (green) — TV-style alpha
+    const profTop    = Math.min(yEntry, yTarget);
+    const profHeight = Math.abs(yTarget - yEntry);
+    if (profHeight > 0) {
+      svg.appendChild(_svgEl("rect", {
+        x: left, y: profTop, width: rectW, height: profHeight,
+        fill: "rgba(38,166,154,.20)",
+        stroke: "rgba(38,166,154,.80)", "stroke-width": "1",
+      }));
+    }
+
+    // Loss zone (red) — TV-style alpha
+    const lossTop    = Math.min(yEntry, yStop);
+    const lossHeight = Math.abs(yStop - yEntry);
+    if (lossHeight > 0) {
+      svg.appendChild(_svgEl("rect", {
+        x: left, y: lossTop, width: rectW, height: lossHeight,
+        fill: "rgba(239,83,80,.20)",
+        stroke: "rgba(239,83,80,.80)", "stroke-width": "1",
+      }));
+    }
+
+    // Risk:Reward pill centered horizontally on the entry line
+    const rrText = `1 : ${(trade.rr_ratio || 0).toFixed(1)} R`;
+    const pillW = 70, pillH = 18, pillX = (left + right) / 2 - pillW / 2;
+    const pillY = yEntry - pillH / 2;
+    svg.appendChild(_svgEl("rect", {
+      x: pillX, y: pillY, width: pillW, height: pillH, rx: 3, ry: 3,
+      fill: "rgba(10,14,22,.85)",
+      stroke: "rgba(255,255,255,.5)", "stroke-width": "1",
+    }));
+    svg.appendChild(_svgEl("text", {
+      x: pillX + pillW / 2, y: pillY + 12, fill: "rgba(255,255,255,.95)",
+      "text-anchor": "middle", "font-weight": "700", "font-size": "10",
+    }, rrText));
+  }
+
+  // Entry boundary — bright cyan dashed line (TradingView-style center divider)
+  svg.appendChild(_svgEl("line", {
+    x1: left, x2: right, y1: yEntry, y2: yEntry,
+    stroke: "#60a5fa", "stroke-width": "1.8",
+    "stroke-dasharray": "5,3",
+  }));
+
+  // MFE / MAE tick marks — small horizontal lines at best and worst price
+  // reached during the trade window.
+  // SKIP for synthetic-risk view (spread strategy on ES underlying): MFE/MAE
+  // are in basis-point units, leg price is in ES units — they don't combine
+  // and would render misleading bands around the entry line.
+  const mfePts = (_selectedTradeForOverlay.syntheticRisk) ? null : trade.mfe_pts;
+  const maePts = (_selectedTradeForOverlay.syntheticRisk) ? null : trade.mae_pts;
+  if (mfePts != null && maePts != null) {
+    let bestPrice, worstPrice;
+    if (trade.direction === "long") {
+      bestPrice  = entry + mfePts;
+      worstPrice = entry + maePts;
+    } else {
+      bestPrice  = entry - mfePts;
+      worstPrice = entry - maePts;
+    }
+    const yBest  = series.priceToCoordinate(bestPrice);
+    const yWorst = series.priceToCoordinate(worstPrice);
+    const midX = (left + right) / 2;
+    const tickHalf = Math.min(rectW * 0.35, 60);
+    if (yBest != null) {
+      svg.appendChild(_svgEl("line", {
+        x1: midX - tickHalf, x2: midX + tickHalf, y1: yBest, y2: yBest,
+        stroke: "rgba(38,166,154,.9)", "stroke-width": "1.5",
+      }));
+      svg.appendChild(_svgEl("text", {
+        x: midX + tickHalf + 4, y: yBest + 3, fill: "rgba(38,166,154,.9)",
+        "font-size": "9",
+      }, `MFE ${bestPrice.toFixed(2)}`));
+    }
+    if (yWorst != null) {
+      svg.appendChild(_svgEl("line", {
+        x1: midX - tickHalf, x2: midX + tickHalf, y1: yWorst, y2: yWorst,
+        stroke: "rgba(239,83,80,.9)", "stroke-width": "1.5",
+      }));
+      svg.appendChild(_svgEl("text", {
+        x: midX + tickHalf + 4, y: yWorst + 3, fill: "rgba(239,83,80,.9)",
+        "font-size": "9",
+      }, `MAE ${worstPrice.toFixed(2)}`));
+    }
+  }
+
+  // Exit marker — small dot at exit point, no chip
+  if (yExit != null) {
+    const exitColor = trade.return_pct >= 0
+      ? "rgba(38,166,154,.95)" : "rgba(239,83,80,.95)";
+    svg.appendChild(_svgEl("circle", {
+      cx: x2, cy: yExit, r: 4, fill: exitColor,
+      stroke: "#0a0e16", "stroke-width": "1",
+    }));
+  }
+}
+
+function _svgEl(tag, attrs, text) {
+  const ns = "http://www.w3.org/2000/svg";
+  const el = document.createElementNS(ns, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+function exportTradesCSV() {
+  const trades = filteredTrades();
+  if (!trades.length || !_currentDetail) return;
+  const header = ["idx","entry_date","exit_date","direction","bars",
+                  "entry_price","exit_price","return_pct","r_multiple",
+                  "mfe_pct","mae_pct","efficiency"];
+  const rows = trades.map(t => header.map(k => t[k]).join(","));
+  const csv = [header.join(","), ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${_currentDetail.strategy_id}_${_currentDetail.instrument}_trades.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// wire toolbar after DOM ready
+document.addEventListener("click", (e) => {
+  if (e.target.matches("#mFilterBtns button")) {
+    document.querySelectorAll("#mFilterBtns button").forEach(b => b.classList.remove("active"));
+    e.target.classList.add("active");
+    _tradeFilter = e.target.getAttribute("data-f");
+    renderTradeTable();
+  }
+  if (e.target.id === "mCsvBtn") exportTradesCSV();
+  if (e.target.matches("#mTradeTable th.sortable")) {
+    const k = e.target.getAttribute("data-k");
+    if (_tradeSort.k === k) {
+      _tradeSort.dir = _tradeSort.dir === "asc" ? "desc" : "asc";
+    } else {
+      _tradeSort = { k, dir: "desc" };
+    }
+    renderTradeTable();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeModal(); closeCompare(); }
+});
+
+// Chart source toggle (spread/underlying)
+document.addEventListener("click", (e) => {
+  if (e.target.matches(".src-btn")) {
+    switchChartSource(e.target.getAttribute("data-src"));
+  }
+});
+
+// Marker controls live-update
+document.addEventListener("change", (e) => {
+  if (e.target.id === "markerMode") {
+    _markerMode = e.target.value;
+    // Reset overrides so auto-decimation can kick in for "auto"
+    if (_markerMode === "auto") { _markerLabels = null; _markerExits = null; }
+    refreshMarkers();
+  } else if (e.target.id === "markerLabels") {
+    _markerLabels = e.target.checked;
+    refreshMarkers();
+  } else if (e.target.id === "markerExits") {
+    _markerExits = e.target.checked;
+    refreshMarkers();
+  }
+});
+
+// ─── compare modal ─────────────────────────────────────────────────────────
+async function openCompare() {
+  if (selected.size < 2) {
+    alert("select at least 2 strategies (use checkboxes) to compare");
+    return;
+  }
+  if (selected.size > 6) {
+    alert("compare up to 6 strategies at a time (you selected " + selected.size + ")");
+    return;
+  }
+  const ids = Array.from(selected);
+  const allUnits = FAMILIES.flatMap(f => f.units);
+  document.getElementById("cmpTitle").textContent =
+    ids.length + " strategies: " + ids.join(" · ");
+  const body = document.getElementById("cmpBody");
+  body.innerHTML = '<div class="trade-loading" style="grid-column:1/-1;">loading…</div>';
+  document.getElementById("compareModal").classList.add("open");
+
+  const instrument = document.getElementById("instrument").value;
+  const lookback   = parseInt(document.getElementById("lookback").value, 10) || 365;
+
+  const fetched = await Promise.all(ids.map(async id => {
+    if (lastDetails[id]) return { id, data: lastDetails[id] };
+    const r = await fetch("/api/strategies/detail", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ strategy_id: id, instrument, lookback_days: lookback }),
+    });
+    const data = await r.json();
+    lastDetails[id] = data;
+    return { id, data };
+  }));
+
+  body.innerHTML = "";
+  for (const { id, data } of fetched) {
+    const unit = allUnits.find(x => x.id === id);
+    const col = el("div", { class: "cmp-col" });
+    col.innerHTML = `
+      <h3>${id}</h3>
+      <div class="cname">${unit?.name || ""}</div>
+      <div class="cmeta">${data.start || "?"} → ${data.end || "?"} · ${data.bars||0} bars · ${data.status}</div>`;
+    if (data.equity && data.equity.length) {
+      const spark = sparklineSVG(data.equity, 240, 50);
+      if (spark) { spark.classList.add("cmp-spark"); col.appendChild(spark); }
+    }
+    if (data.status === "ok") {
+      const m = el("div", { class: "cmp-metrics" });
+      const sign = (v) => v == null ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
+      const pairs = [
+        ["return",  (data.total_return*100).toFixed(2) + "%", sign(data.total_return)],
+        ["sharpe",  data.sharpe.toFixed(2), sign(data.sharpe)],
+        ["sortino", (data.sortino||0).toFixed(2), sign(data.sortino)],
+        ["calmar",  (data.calmar||0).toFixed(2), sign(data.calmar)],
+        ["max DD",  (data.max_drawdown*100).toFixed(2) + "%", "neg"],
+        ["ann vol", (data.ann_vol*100).toFixed(2) + "%", ""],
+        ["wr",      (data.win_rate*100).toFixed(1) + "%",
+                    data.win_rate >= 0.5 ? "pos" : "neg"],
+        ["trades",  String(data.n_trades), ""],
+        ["PF",      ((data.profit_factor||0) >= 99 ? "∞" : (data.profit_factor||0).toFixed(2)),
+                    (data.profit_factor||0) >= 1 ? "pos" : "neg"],
+        ["expect",  (data.expectancy*100).toFixed(2) + "%", sign(data.expectancy)],
+      ];
+      m.innerHTML = pairs.map(([l, v, c]) =>
+        `<div class="cm-cell"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`).join("");
+      col.appendChild(m);
+    } else if (data.note) {
+      col.appendChild(el("div", { class: "cmeta", style: "color:var(--defer);" }, data.note));
+    }
+    body.appendChild(col);
+  }
+}
+
+function closeCompare() {
+  document.getElementById("compareModal").classList.remove("open");
+}
+
+// ─── keyboard shortcuts ───────────────────────────────────────────────────
+document.addEventListener("keydown", (e) => {
+  // ignore when typing in input/select
+  const t = e.target.tagName;
+  if (t === "INPUT" || t === "SELECT" || t === "TEXTAREA") {
+    if (e.key === "Escape") { e.target.blur(); }
+    return;
+  }
+  switch (e.key) {
+    case "/": e.preventDefault(); document.getElementById("search").focus(); break;
+    case "r": runAllAndRank(); break;
+    case "c": document.getElementById("clearResults").click(); break;
+    case "v":
+      viewMode = viewMode === "grid" ? "list" : "grid";
+      renderRail(); renderGrid(); break;
+    case "i":
+      if (document.getElementById("modal").classList.contains("open"))
+        toggleInspectMode();
+      break;
+    case "Escape": closeModal(); break;
+  }
+});
+
+// ─── boot ──────────────────────────────────────────────────────────────────
+renderRail();
+renderGrid();
+</script>
+</body>
+</html>

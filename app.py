@@ -30,6 +30,9 @@ register_order_flow(app)
 from ml_engine.dashboard import register as register_ml_engine
 register_ml_engine(app)
 
+from trading_platform.dashboard import register as register_trading_platform
+register_trading_platform(app)
+
 
 # ── Jinja2 filters ────────────────────────────────────────────────────────────
 
@@ -1992,6 +1995,154 @@ def api_gauge():
         return jsonify(result)
     except Exception as e:
         return jsonify({"error": str(e), "symbol": symbol}), 500
+
+
+# ─── Carver strategy pager ──────────────────────────────────────────────────
+
+from carver import chart_data as carver_chart_data
+from carver import engine as carver_engine
+from carver import registry as carver_registry
+from carver import telegram_signal as carver_tg
+
+
+@app.route("/strategies")
+def strategies_view():
+    units = carver_registry.all_units()
+    by_fam = carver_registry.by_family()
+    family_order = carver_registry.families_in_tier_order()
+    families = [
+        {
+            "key":   key,
+            "label": carver_registry.FAMILY_LABELS[key],
+            "tier":  carver_registry.FAMILY_TIER[key],
+            "units": [u.to_dict() for u in by_fam[key]],
+        }
+        for key in family_order
+    ]
+    return render_template(
+        "strategies.html",
+        families=families,
+        total_units=len(units),
+        instrument_default="ES",
+    )
+
+
+@app.route("/api/strategies/list")
+def api_strategies_list():
+    return jsonify({
+        "units":    [u.to_dict() for u in carver_registry.all_units()],
+        "families": [
+            {"key": k, "label": v, "tier": carver_registry.FAMILY_TIER[k]}
+            for k, v in carver_registry.FAMILY_LABELS.items()
+        ],
+    })
+
+
+@app.route("/api/strategies/backtest", methods=["POST"])
+def api_strategies_backtest():
+    payload = request.get_json(silent=True) or {}
+    strategy_id   = payload.get("strategy_id") or payload.get("id")
+    instrument    = payload.get("instrument", "ES")
+    lookback_days = int(payload.get("lookback_days", 365))
+    if not strategy_id:
+        return jsonify({"error": "missing strategy_id"}), 400
+    try:
+        result = carver_engine.run_backtest(strategy_id, instrument, lookback_days)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({"error": str(e), "strategy_id": strategy_id}), 500
+
+
+@app.route("/api/strategies/candles", methods=["GET", "POST"])
+def api_strategies_candles():
+    payload = request.get_json(silent=True) or request.args.to_dict() or {}
+    instrument    = payload.get("instrument", "ES")
+    timeframe     = payload.get("timeframe", "1d")
+    lookback_days = payload.get("lookback_days")
+    if lookback_days is not None:
+        try:
+            lookback_days = int(lookback_days)
+        except Exception:
+            lookback_days = None
+    try:
+        result = carver_chart_data.load_candles(instrument, timeframe, lookback_days)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({"error": str(e), "instrument": instrument,
+                        "timeframe": timeframe}), 500
+
+
+@app.route("/api/strategies/detail", methods=["POST"])
+def api_strategies_detail():
+    payload = request.get_json(silent=True) or {}
+    strategy_id   = payload.get("strategy_id") or payload.get("id")
+    instrument    = payload.get("instrument", "ES")
+    lookback_days = int(payload.get("lookback_days", 365))
+    if not strategy_id:
+        return jsonify({"error": "missing strategy_id"}), 400
+    try:
+        result = carver_engine.run_backtest_detail(strategy_id, instrument, lookback_days)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({"error": str(e), "strategy_id": strategy_id}), 500
+
+
+@app.route("/api/strategies/telegram/status", methods=["GET"])
+def api_strategies_telegram_status():
+    return jsonify({"configured": carver_tg.telegram_configured()})
+
+
+@app.route("/api/strategies/telegram/send", methods=["POST"])
+def api_strategies_telegram_send():
+    payload = request.get_json(silent=True) or {}
+    strategy_id   = payload.get("strategy_id") or payload.get("id")
+    instrument    = payload.get("instrument", "ES")
+    lookback_days = int(payload.get("lookback_days", 365))
+    trade_idx     = payload.get("trade_idx")
+    if trade_idx is not None:
+        try:
+            trade_idx = int(trade_idx)
+        except Exception:
+            trade_idx = None
+    if not strategy_id:
+        return jsonify({"error": "missing strategy_id"}), 400
+    try:
+        result = carver_tg.send_strategy_signal(
+            strategy_id, instrument, lookback_days, trade_idx)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({"error": str(e), "strategy_id": strategy_id}), 500
+
+
+@app.route("/api/strategies/rank", methods=["POST"])
+def api_strategies_rank():
+    payload = request.get_json(silent=True) or {}
+    instrument    = payload.get("instrument", "ES")
+    lookback_days = int(payload.get("lookback_days", 365))
+    sort_key      = payload.get("sort", "sharpe")
+    if sort_key not in {"sharpe", "total_return", "win_rate", "max_drawdown"}:
+        sort_key = "sharpe"
+    results = []
+    for u in carver_registry.all_units():
+        if u.family == "ops":
+            continue
+        r = carver_engine.run_backtest(u.id, instrument, lookback_days)
+        r["name"] = u.name
+        r["family"] = u.family
+        results.append(r)
+    ok = [r for r in results if r["status"] == "ok"]
+    reverse = (sort_key != "max_drawdown")
+    ok.sort(key=lambda x: (x.get(sort_key) or 0), reverse=reverse)
+    skipped = [{"id": r["strategy_id"], "status": r["status"], "note": r["note"]}
+               for r in results if r["status"] != "ok"]
+    return jsonify({
+        "instrument": instrument,
+        "lookback_days": lookback_days,
+        "sort": sort_key,
+        "ranked": ok,
+        "skipped": skipped,
+        "best": ok[0] if ok else None,
+    })
 
 
 if __name__ == "__main__":

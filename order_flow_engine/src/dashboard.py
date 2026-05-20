@@ -1261,6 +1261,184 @@ def register(app: Flask) -> None:
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
+    @app.route("/api/order-flow/checkpoints")
+    def order_flow_checkpoints():  # pragma: no cover
+        """Read-only JSON of per-rule checkpoint cells. Used by dashboard
+        JS to refresh the Checkpoints card without full page reload.
+        Mirrors the data passed to the realflow_diagnostic template."""
+        symbol = request.args.get("symbol", "ESM6")
+        tf     = request.args.get("tf", "15m")
+        try:
+            cells = _live_checkpoints(symbol, tf)
+        except Exception as e:
+            return jsonify({"error": str(e), "checkpoints": []}), 500
+        return jsonify({"symbol": symbol, "tf": tf, "checkpoints": cells})
+
+    @app.route("/api/order-flow/l2-quote")
+    def order_flow_l2_quote():  # pragma: no cover
+        """Read-only best bid/ask + sizes from in-memory MBP-1 state."""
+        from order_flow_engine.src import realtime_databento_live as rtdl
+        symbol = request.args.get("symbol", "ESM6")
+        q = rtdl.get_best_quote(symbol)
+        return jsonify({"symbol": symbol, "quote": q or None})
+
+    @app.route("/api/order-flow/tape-events")
+    def order_flow_tape_events():  # pragma: no cover
+        """Read-only recent tape pattern events (iceberg / sweep / block)
+        from alerts.jsonl. Optional ?patterns=iceberg,sweep,block filter."""
+        from pathlib import Path
+        symbol = request.args.get("symbol", "ESM6")
+        try: n = int(request.args.get("n", "30"))
+        except Exception: n = 30
+        n = max(1, min(n, 500))
+        patterns = (request.args.get("patterns", "iceberg,sweep,block")
+                    .lower().split(","))
+        patterns = [p.strip() for p in patterns if p.strip()]
+        p = Path("outputs/order_flow/alerts.jsonl")
+        if not p.exists():
+            return jsonify({"symbol": symbol, "events": []})
+        events: list[dict] = []
+        with p.open() as f:
+            for line in f:
+                try:
+                    a = json.loads(line)
+                except Exception:
+                    continue
+                lbl = (a.get("label") or "")
+                if not any(lbl.startswith(pat + "_") for pat in patterns):
+                    continue
+                if a.get("symbol") != symbol:
+                    continue
+                pat = lbl.split("_", 1)[0]
+                side = "buy" if lbl.endswith("_buy") else "sell"
+                events.append({
+                    "ts": a.get("timestamp_utc"),
+                    "label": lbl,
+                    "pattern": pat,
+                    "side": side,
+                    "price": a.get("price"),
+                    "atr": a.get("atr"),
+                    "metrics": a.get("metrics") or {},
+                })
+        return jsonify({"symbol": symbol, "n": min(n, len(events)),
+                        "patterns": patterns, "events": events[-n:]})
+
+    @app.route("/api/order-flow/iceberg-events")
+    def order_flow_iceberg_events():  # pragma: no cover
+        """Read-only recent iceberg alert events from alerts.jsonl."""
+        from pathlib import Path
+        symbol = request.args.get("symbol", "ESM6")
+        try: n = int(request.args.get("n", "20"))
+        except Exception: n = 20
+        n = max(1, min(n, 200))
+        p = Path("outputs/order_flow/alerts.jsonl")
+        if not p.exists():
+            return jsonify({"symbol": symbol, "events": []})
+        events: list[dict] = []
+        with p.open() as f:
+            for line in f:
+                try:
+                    a = json.loads(line)
+                except Exception:
+                    continue
+                lbl = (a.get("label") or "")
+                if not lbl.startswith("iceberg"):
+                    continue
+                if a.get("symbol") != symbol:
+                    continue
+                events.append({
+                    "ts": a.get("timestamp_utc"),
+                    "label": lbl,
+                    "side": "buy" if lbl.endswith("_buy") else "sell",
+                    "price": a.get("price"),
+                    "atr": a.get("atr"),
+                    "metrics": a.get("metrics") or {},
+                })
+        return jsonify({"symbol": symbol, "n": min(n, len(events)),
+                        "events": events[-n:]})
+
+    @app.route("/api/order-flow/bars-1m")
+    def order_flow_bars_1m():  # pragma: no cover
+        """Read-only last N 1m bars. Prefer in-memory tail (live, every
+        bar) over parquet (batched persist every 25 bars). Fallback to
+        parquet if memory empty."""
+        from pathlib import Path
+        import pandas as pd
+        from order_flow_engine.src import ingest
+        symbol = request.args.get("symbol", "ESM6")
+        try: n = int(request.args.get("n", "30"))
+        except Exception: n = 30
+        n = max(1, min(n, 500))
+
+        bars_mem = ingest.get_recent_bars(symbol, "1m", n)
+        if bars_mem:
+            bars = []
+            for b in bars_mem:
+                ts = b.get("ts")
+                try:
+                    ts_str = ts.isoformat() if hasattr(ts, "isoformat") else str(ts)
+                except Exception:
+                    ts_str = str(ts)
+                bars.append({
+                    "ts": ts_str,
+                    "open":  float(b["Open"])  if b.get("Open")  is not None else None,
+                    "high":  float(b["High"])  if b.get("High")  is not None else None,
+                    "low":   float(b["Low"])   if b.get("Low")   is not None else None,
+                    "close": float(b["Close"]) if b.get("Close") is not None else None,
+                    "volume": float(b["Volume"]) if b.get("Volume") is not None else None,
+                    "buy_vol":  float(b["buy_vol_real"]) if b.get("buy_vol_real") is not None else None,
+                    "sell_vol": float(b["sell_vol_real"]) if b.get("sell_vol_real") is not None else None,
+                })
+            return jsonify({"symbol": symbol, "tf": "1m", "n": len(bars),
+                            "source": "memory", "bars": bars})
+
+        p = Path(f"order_flow_engine/data/processed/{symbol}_1m_live.parquet")
+        if not p.exists():
+            return jsonify({"symbol": symbol, "bars": [], "error": "missing"}), 404
+        try:
+            df = pd.read_parquet(p).tail(n)
+        except Exception as e:
+            return jsonify({"symbol": symbol, "bars": [], "error": str(e)[:120]}), 500
+        df = df.reset_index()
+        ts_col = df.columns[0]
+        bars = []
+        for _, row in df.iterrows():
+            ts = row[ts_col]
+            try:
+                ts_str = ts.isoformat() if hasattr(ts, "isoformat") else str(ts)
+            except Exception:
+                ts_str = str(ts)
+            bars.append({
+                "ts": ts_str,
+                "open":  float(row.get("Open", 0)) if pd.notna(row.get("Open")) else None,
+                "high":  float(row.get("High", 0)) if pd.notna(row.get("High")) else None,
+                "low":   float(row.get("Low", 0))  if pd.notna(row.get("Low"))  else None,
+                "close": float(row.get("Close", 0)) if pd.notna(row.get("Close")) else None,
+                "volume": float(row.get("Volume", 0)) if pd.notna(row.get("Volume")) else None,
+                "buy_vol":  float(row.get("buy_vol_real", 0)) if pd.notna(row.get("buy_vol_real")) else None,
+                "sell_vol": float(row.get("sell_vol_real", 0)) if pd.notna(row.get("sell_vol_real")) else None,
+            })
+        return jsonify({"symbol": symbol, "tf": "1m", "n": len(bars),
+                        "source": "parquet", "bars": bars})
+
+    @app.route("/api/order-flow/pending")
+    def order_flow_pending():  # pragma: no cover
+        """Read-only pending fires JSON: R1/R2 + R7 shadow combined."""
+        from pathlib import Path
+        symbol = request.args.get("symbol", "ESM6")
+        tf     = request.args.get("tf", "15m")
+        base = Path("outputs/order_flow")
+        out = {"symbol": symbol, "tf": tf, "r1r2": [], "r7_shadow": []}
+        f1 = base / f"realflow_outcomes_pending_{symbol}_{tf}.json"
+        f2 = base / f"realflow_r7_shadow_pending_{symbol}_{tf}.json"
+        if f1.exists():
+            try: out["r1r2"] = json.loads(f1.read_text() or "[]")
+            except Exception: pass
+        if f2.exists():
+            try: out["r7_shadow"] = json.loads(f2.read_text() or "[]")
+            except Exception: pass
+        return jsonify(out)
+
     @app.route("/api/order-flow/notifiers/test", methods=["POST"])
     def order_flow_notifiers_test():  # pragma: no cover
         from order_flow_engine.src import notifier
