@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Carver Strategy Pager · Futures Research</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23131722'/%3E%3Cpath d='M2 12 L6 6 L9 9 L14 3' stroke='%232962ff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
   <style>
     :root {
       --bg:#0a0e16; --panel:#0e1320; --panel2:#11172a; --border:#1e293b;
@@ -646,15 +647,16 @@
     }
     .modal-overlay.open { display:flex; }
     .modal {
-      background:var(--panel); border:1px solid var(--accent); border-radius:4px;
-      width:100%; max-width:1400px; max-height:96vh;
+      background:#131722; border:1px solid #2a2e39; border-radius:6px;
+      width:100%; max-width:1640px; max-height:96vh;
       display:flex; flex-direction:column;
-      box-shadow:0 8px 40px rgba(0,0,0,.6);
+      box-shadow:0 12px 40px rgba(0,0,0,.7);
     }
+    .modal-overlay { background:rgba(0,0,0,.62); }
     .modal-head {
       display:flex; align-items:center; gap:.9rem;
-      padding:.7rem 1rem .6rem;
-      background:var(--panel2); border-bottom:1px solid var(--border);
+      padding:.5rem .75rem;
+      background:#1e222d; border-bottom:1px solid #2a2e39;
       flex-shrink:0;
     }
     .modal-head .mtitle-wrap {
@@ -664,10 +666,10 @@
       display:flex; align-items:baseline; gap:.55rem; min-width:0;
     }
     .modal-head .mid {
-      font-family:ui-monospace,monospace; color:var(--accent);
-      font-weight:700; font-size:.78rem;
-      background:var(--bg); padding:.1rem .4rem; border-radius:3px;
-      flex-shrink:0;
+      font-family:ui-monospace,monospace; color:#2962ff;
+      font-weight:700; font-size:.74rem;
+      background:#131722; padding:.1rem .4rem; border-radius:3px;
+      border:1px solid #2a2e39; flex-shrink:0;
     }
     .modal-head .mname {
       color:#fff; font-size:1.02rem; font-weight:600;
@@ -684,28 +686,29 @@
       display:flex; gap:.35rem; flex-shrink:0; align-items:center;
     }
     .modal-head .mclose {
-      background:transparent; color:var(--ink);
-      border:1px solid var(--border); padding:.34rem .75rem; border-radius:3px;
-      cursor:pointer; font-weight:600; font-size:.72rem;
+      background:transparent; color:#d1d4dc;
+      border:1px solid #2a2e39; padding:.28rem .65rem; border-radius:3px;
+      cursor:pointer; font-weight:600; font-size:.7rem;
       letter-spacing:.02em;
       transition: border-color .12s, color .12s, background .12s;
     }
-    .modal-head .mclose:hover { border-color:var(--info); color:#fff; }
+    .modal-head .mclose:hover { border-color:#2962ff; color:#fff; }
     .modal-head .mclose.action-primary {
-      background:var(--accent); color:#0a0e16; border-color:var(--accent);
+      background:#2962ff; color:#fff; border-color:#2962ff;
       font-weight:700;
     }
-    .modal-head .mclose.action-primary:hover { filter:brightness(1.08); color:#0a0e16; }
+    .modal-head .mclose.action-primary:hover { filter:brightness(1.08); }
     .modal-head .mclose.action-tg {
       background:transparent; color:#5fb6ff; border-color:#1a4a73;
     }
     .modal-head .mclose.action-tg:hover { background:#1a4a73; color:#fff; }
-    .modal-head .mclose.action-close { color:var(--muted); }
-    .modal-head .mclose.action-close:hover { border-color:var(--sell); color:var(--sell); }
+    .modal-head .mclose.action-close { color:#787b86; }
+    .modal-head .mclose.action-close:hover { border-color:#ef5350; color:#ef5350; }
 
     .modal-body {
-      flex:1; overflow:auto; padding:.6rem .9rem;
-      display:flex; flex-direction:column; gap:.6rem; min-height:0;
+      flex:1; overflow:auto; padding:.5rem .6rem;
+      display:flex; flex-direction:column; gap:.5rem; min-height:0;
+      background:#131722;
     }
 
     /* INSPECT MODE — hide non-essential blocks, give chart full height */
@@ -782,17 +785,17 @@
     .mm-cell.secondary .val.neg { color:var(--sell); opacity:.85; }
     .mm-cell .val.pos { color:var(--buy); } .mm-cell .val.neg { color:var(--sell); }
 
-    .chart-wrap { background:var(--bg); border:1px solid var(--border);
-      border-radius:3px; }
+    .chart-wrap { background:#131722; border:1px solid #2a2e39;
+      border-radius:4px; }
 
     /* Unified chart toolbar — tf + src + markers visually one band */
     .tf-bar, .src-bar, .marker-bar {
-      padding:.3rem .65rem;
-      background:var(--panel2);
-      border-bottom:1px solid var(--border);
+      padding:.22rem .55rem;
+      background:#1e222d;
+      border-bottom:1px solid #2a2e39;
     }
     .tf-bar {
-      display:flex; gap:.25rem; align-items:center; flex-wrap:wrap;
+      display:flex; gap:.2rem; align-items:center; flex-wrap:wrap;
     }
     /* Adjacent bars share visual band — remove redundant top border */
     .tf-bar + .src-bar,
@@ -806,78 +809,81 @@
       border-right:1px solid var(--border);
     }
     .tf-bar .tf-btn {
-      background:var(--bg); color:var(--muted); border:1px solid var(--border);
-      padding:.22rem .6rem; cursor:pointer; font-size:.65rem;
+      background:transparent; color:#787b86; border:1px solid transparent;
+      padding:.2rem .55rem; cursor:pointer; font-size:.62rem;
       font-family:ui-monospace,monospace; text-transform:uppercase;
-      letter-spacing:.04em; border-radius:2px;
+      letter-spacing:.05em; border-radius:3px;
     }
-    .tf-bar .tf-btn:hover { color:var(--ink); border-color:var(--info); }
+    .tf-bar .tf-btn:hover { color:#d1d4dc; background:#2a2e39; }
     .tf-bar .tf-btn.active {
-      background:var(--accent); color:#0a0e16; border-color:var(--accent);
-      font-weight:700;
+      background:rgba(41,98,255,.15); color:#2962ff;
+      border-color:#2962ff; font-weight:700;
     }
-    .tf-bar .tf-btn.unavail { opacity:.4; text-decoration:line-through; }
+    .tf-bar .tf-btn.unavail { opacity:.35; text-decoration:line-through; }
     .tf-bar .tf-meta {
-      margin-left:auto; font-size:.6rem; color:var(--muted);
+      margin-left:auto; font-size:.58rem; color:#5a5e6a;
       font-family:ui-monospace,monospace;
     }
-    .tf-warn { font-size:.62rem; color:var(--warn);
-      padding:.25rem .6rem; background:rgba(245,158,11,.08);
-      border-bottom:1px solid var(--border); font-family:ui-monospace,monospace; }
-    .coverage-banner {
-      font-size:.65rem; padding:.3rem .6rem;
-      border-bottom:1px solid var(--border); font-family:ui-monospace,monospace;
+    .tf-warn {
+      font-size:.58rem; color:#f59e0b;
+      padding:.18rem .6rem; background:rgba(245,158,11,.06);
+      border-bottom:1px solid #2a2e39;
+      font-family:ui-monospace,monospace; letter-spacing:.02em;
     }
-    .coverage-banner.info { color:var(--info); background:rgba(96,165,250,.08); }
-    .coverage-banner.warn { color:var(--warn); background:rgba(245,158,11,.10); }
+    .coverage-banner {
+      font-size:.58rem; padding:.2rem .6rem;
+      border-bottom:1px solid #2a2e39; font-family:ui-monospace,monospace;
+      letter-spacing:.02em;
+    }
+    .coverage-banner.info { color:#787b86; background:transparent; }
+    .coverage-banner.warn { color:#f59e0b; background:rgba(245,158,11,.06); }
 
     .marker-bar {
-      display:flex; gap:.6rem; align-items:center; padding:.3rem .6rem;
-      background:var(--panel2); border-bottom:1px solid var(--border);
-      font-size:.65rem; font-family:ui-monospace,monospace;
-      color:var(--muted); flex-wrap:wrap;
+      display:flex; gap:.55rem; align-items:center; padding:.22rem .55rem;
+      background:#1e222d; border-bottom:1px solid #2a2e39;
+      font-size:.6rem; font-family:ui-monospace,monospace;
+      color:#787b86; flex-wrap:wrap;
     }
     .marker-bar .mk-label {
-      text-transform:uppercase; letter-spacing:.05em; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.06em; color:#5a5e6a;
     }
     .marker-bar .mk-sel {
-      background:var(--bg); color:var(--ink); border:1px solid var(--border);
-      padding:.15rem .4rem; border-radius:2px; font-size:.65rem;
+      background:#131722; color:#d1d4dc; border:1px solid #2a2e39;
+      padding:.14rem .4rem; border-radius:3px; font-size:.6rem;
       font-family:ui-monospace,monospace;
     }
     .marker-bar .mk-chk { display:flex; gap:.25rem; align-items:center;
-      cursor:pointer; color:var(--ink); }
+      cursor:pointer; color:#d1d4dc; }
     .marker-bar .mk-chk input { margin:0; cursor:pointer; }
-    .marker-bar .mk-meta { margin-left:auto; color:var(--accent); }
+    .marker-bar .mk-meta { margin-left:auto; color:#5a5e6a; font-style:italic; }
 
     .src-bar {
-      display:flex; gap:.4rem; align-items:center; padding:.3rem .6rem;
-      background:rgba(167,139,250,.08);
-      border-bottom:1px solid var(--defer);
-      font-size:.65rem; font-family:ui-monospace,monospace;
+      display:flex; gap:.4rem; align-items:center; padding:.22rem .55rem;
+      background:#1e222d; border-bottom:1px solid #2a2e39;
+      font-size:.6rem; font-family:ui-monospace,monospace;
     }
-    .src-bar .mk-label { text-transform:uppercase; letter-spacing:.05em;
-      color:var(--defer); font-weight:700; }
+    .src-bar .mk-label { text-transform:uppercase; letter-spacing:.06em;
+      color:#787b86; font-weight:600; }
     .src-bar .src-btn {
-      background:var(--bg); color:var(--ink); border:1px solid var(--border);
-      padding:.2rem .55rem; cursor:pointer; font-size:.65rem;
-      font-family:ui-monospace,monospace; border-radius:2px;
-      text-transform:uppercase; letter-spacing:.04em;
+      background:transparent; color:#787b86; border:1px solid transparent;
+      padding:.18rem .55rem; cursor:pointer; font-size:.6rem;
+      font-family:ui-monospace,monospace; border-radius:3px;
+      text-transform:uppercase; letter-spacing:.05em;
     }
-    .src-bar .src-btn:hover { border-color:var(--defer); }
+    .src-bar .src-btn:hover { color:#d1d4dc; background:#2a2e39; }
     .src-bar .src-btn.active {
-      background:var(--defer); color:#0a0e16; border-color:var(--defer);
-      font-weight:700;
+      background:rgba(41,98,255,.15); color:#2962ff;
+      border-color:#2962ff; font-weight:700;
     }
-    .src-bar .mk-meta { margin-left:auto; color:var(--defer); font-style:italic; }
+    .src-bar .mk-meta { margin-left:auto; color:#5a5e6a; font-style:italic; }
 
     /* selected-trade inspector — structured card */
     .selected-banner {
       display:none;
-      padding:.55rem .8rem .6rem;
-      background: linear-gradient(180deg, var(--panel2), var(--panel));
-      border-bottom:1px solid var(--accent);
-      box-shadow: inset 3px 0 0 var(--accent);
+      padding:.45rem .6rem .5rem;
+      background: #1e222d;
+      border-bottom:1px solid #2a2e39;
+      box-shadow: inset 3px 0 0 #2962ff;
       font-family:ui-monospace,monospace;
     }
     .selected-banner.show { display:block; }
@@ -941,11 +947,13 @@
     }
 
     .chart-hint {
-      padding:.28rem .7rem; font-size:.58rem; color:var(--dim);
-      background:transparent; border-bottom:1px solid var(--border);
+      padding:.18rem .7rem; font-size:.56rem; color:#5a5e6a;
+      background:transparent; border-bottom:1px solid #1e222d;
       font-family:ui-monospace,monospace; letter-spacing:.02em;
     }
-    .chart-hint b { color:var(--muted); font-weight:600; }
+    .chart-hint b { color:#787b86; font-weight:600; }
+    /* once a trade is selected, the user knows the gesture — collapse the hint */
+    body.has-selected-trade .chart-hint { display:none; }
 
     /* trade R/R rectangle overlay (TradingView-style) */
     .trade-overlay {
@@ -1039,46 +1047,46 @@
     .trade-tooltip .tt-total.neg { color:var(--sell); }
     .chart-wrap { position:relative; }
     .trade-tooltip { width:300px; }
-    .chart-head { padding:.4rem .7rem; font-size:.66rem;
-      text-transform:uppercase; letter-spacing:.06em; color:var(--muted);
-      border-bottom:1px solid var(--border); display:flex;
+    .chart-head { padding:.3rem .6rem; font-size:.62rem;
+      text-transform:uppercase; letter-spacing:.06em; color:#787b86;
+      border-bottom:1px solid #2a2e39; display:flex;
       justify-content:space-between; align-items:center;
       gap:.6rem; flex-wrap:wrap;
-      background:var(--panel);
+      background:#1e222d;
     }
-    .chart-head > div:first-child { font-weight:600; color:var(--ink); }
-    .chart-head .legend { display:flex; gap:.6rem;
-      font-family:ui-monospace,monospace; font-size:.6rem; color:var(--muted);
+    .chart-head > div:first-child { font-weight:600; color:#d1d4dc; }
+    .chart-head .legend { display:flex; gap:.55rem;
+      font-family:ui-monospace,monospace; font-size:.58rem; color:#5a5e6a;
       text-transform:none; letter-spacing:.02em;
     }
     .chart-head .legend span::before { content:"■"; margin-right:.2rem; }
     .chart-head .chart-view-controls {
-      display:flex; gap:.3rem;
+      display:flex; gap:.25rem;
     }
     .chart-head .chart-view-btn {
-      background:var(--bg); color:var(--ink);
-      border:1px solid var(--border);
-      padding:.22rem .55rem; border-radius:3px; cursor:pointer;
-      font-size:.6rem; font-family:ui-monospace,monospace;
-      letter-spacing:.04em; font-weight:600;
+      background:transparent; color:#787b86;
+      border:1px solid transparent;
+      padding:.18rem .5rem; border-radius:3px; cursor:pointer;
+      font-size:.58rem; font-family:ui-monospace,monospace;
+      letter-spacing:.05em; font-weight:600;
       text-transform:uppercase;
       transition: border-color .12s, color .12s, background .12s;
     }
     .chart-head .chart-view-btn:hover:not(:disabled) {
-      border-color:var(--info); color:#fff;
+      color:#d1d4dc; background:#2a2e39;
     }
     .chart-head .chart-view-btn:disabled,
     .chart-head .chart-view-btn.disabled {
-      opacity:.4; cursor:not-allowed;
+      opacity:.35; cursor:not-allowed;
     }
     .chart-head #gapBadge {
       display:inline-flex; align-items:center; gap:.25rem;
-      margin-left:.45rem; padding:.1rem .45rem;
-      background: rgba(245,158,11,.15) !important;
-      color: var(--warn) !important;
-      border:1px solid var(--warn);
+      margin-left:.45rem; padding:.08rem .4rem;
+      background: rgba(245,158,11,.12) !important;
+      color: #f59e0b !important;
+      border:1px solid rgba(245,158,11,.5);
       border-radius:3px;
-      font-size:.6rem !important; font-weight:600 !important;
+      font-size:.58rem !important; font-weight:600 !important;
       cursor:help;
     }
     .legend .lg-candle { color:var(--ink); }
@@ -1086,8 +1094,8 @@
     .legend .lg-pos    { color:var(--info); }
     #priceChart  { height:340px; }
     #equityChart { height:140px; }
-    #ddChart     { height:90px; }
-    #rsChart     { height:90px; }
+    #ddChart     { height:120px; }
+    #rsChart     { height:120px; }
 
     /* monthly heatmap */
     .month-grid {
@@ -1269,18 +1277,17 @@
     .trade-loading { padding:1.2rem; color:var(--muted); text-align:center;
       font-style:italic; }
     .modal-note {
-      font-size:.72rem; color:var(--defer);
-      padding:.5rem 1rem;
-      background: rgba(167,139,250,.06);
-      border-top:1px solid rgba(167,139,250,.25);
-      border-bottom:1px solid var(--border);
+      font-size:.66rem; color:#787b86;
+      padding:.35rem .75rem;
+      background:#1e222d;
+      border-bottom:1px solid #2a2e39;
       font-family:ui-monospace,monospace; letter-spacing:.01em;
       display:flex; align-items:center; gap:.5rem;
     }
     .modal-note::before {
-      content:"NOTE"; font-size:.55rem; font-weight:700;
-      letter-spacing:.08em; padding:.1rem .4rem;
-      background:var(--defer); color:#0a0e16; border-radius:2px;
+      content:"NOTE"; font-size:.5rem; font-weight:700;
+      letter-spacing:.08em; padding:.08rem .35rem;
+      background:#2a2e39; color:#9ca3af; border-radius:2px;
       flex-shrink:0;
     }
 
@@ -2593,6 +2600,7 @@ async function openDetail(unit) {
   _selectedTradeForOverlay = null;
   const stb = document.getElementById("selectedTradeBanner");
   if (stb) stb.classList.remove("show");
+  document.body.classList.remove("has-selected-trade");
   document.getElementById("modal").classList.add("open");
 
   try {
@@ -2702,22 +2710,46 @@ function renderDetail(unit, d) {
   renderTradeSection(d);
 }
 
+// Lightweight-Charts setData requires strictly increasing unique time keys.
+// Some series (spread strategies combining multiple contracts) ship rows with
+// duplicate timestamps. Keep the LAST value per time so the cumulative series
+// reflects the final state at each date.
+function _dedupeByTime(series) {
+  if (!series || !series.length) return series;
+  const seen = new Map();
+  for (const p of series) seen.set(p.time, p);  // last wins
+  return Array.from(seen.values()).sort((a, b) => {
+    if (typeof a.time === "string" && typeof b.time === "string")
+      return a.time.localeCompare(b.time);
+    return (a.time > b.time ? 1 : a.time < b.time ? -1 : 0);
+  });
+}
+
 function renderDrawdownChart(dd) {
   const el = document.getElementById("ddChart");
   el.innerHTML = "";
   _ddChart = LightweightCharts.createChart(el, {
-    width: el.clientWidth, height: 90,
-    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
-    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
-    rightPriceScale: { borderColor: "#1e293b" },
-    timeScale: { borderColor: "#1e293b", timeVisible: false },
-    crosshair: { mode: 1 },
+    width: el.clientWidth, height: 120,
+    layout: { background: { color: "#131722" }, textColor: "#d1d4dc",
+              fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    rightPriceScale: {
+      borderColor: "#2a2e39",
+      scaleMargins: { top: 0.08, bottom: 0.08 },
+    },
+    timeScale: { borderColor: "#2a2e39", timeVisible: false },
+    crosshair: {
+      mode: 1,
+      vertLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+      horzLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+    },
   });
   const s = _ddChart.addAreaSeries({
-    lineColor: "#f87171", topColor: "rgba(248,113,113,.05)",
-    bottomColor: "rgba(248,113,113,.45)", lineWidth: 1,
+    lineColor: "#ef5350", topColor: "rgba(239,83,80,.22)",
+    bottomColor: "rgba(239,83,80,.65)", lineWidth: 2,
+    priceLineVisible: false, lastValueVisible: false,
   });
-  s.setData(dd);
+  s.setData(_dedupeByTime(dd));
   _ddChart.timeScale().fitContent();
 }
 
@@ -2725,19 +2757,38 @@ function renderRollingSharpe(rs) {
   const el = document.getElementById("rsChart");
   el.innerHTML = "";
   _rsChart = LightweightCharts.createChart(el, {
-    width: el.clientWidth, height: 90,
-    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
-    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
-    rightPriceScale: { borderColor: "#1e293b" },
-    timeScale: { borderColor: "#1e293b", timeVisible: false },
-    crosshair: { mode: 1 },
+    width: el.clientWidth, height: 120,
+    layout: { background: { color: "#131722" }, textColor: "#d1d4dc",
+              fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    rightPriceScale: {
+      borderColor: "#2a2e39",
+      scaleMargins: { top: 0.1, bottom: 0.1 },
+    },
+    timeScale: { borderColor: "#2a2e39", timeVisible: false },
+    crosshair: {
+      mode: 1,
+      vertLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+      horzLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+    },
   });
-  const s = _rsChart.addLineSeries({ color: "#60a5fa", lineWidth: 2 });
-  s.setData(rs);
-  // zero line
-  const zero = _rsChart.addLineSeries({ color: "#475569", lineWidth: 1,
-                                        lineStyle: 2 });
-  zero.setData(rs.map(p => ({ time: p.time, value: 0 })));
+  // Dedupe first (spread series ship multiple rows per date), then skip leading
+  // zero-warmup bars so chart starts where the rolling window has real data.
+  const clean = _dedupeByTime(rs);
+  let firstNonZero = clean.findIndex(p => Math.abs(p.value) > 1e-9);
+  if (firstNonZero < 0) firstNonZero = 0;
+  const live = clean.slice(firstNonZero);
+  const s = _rsChart.addLineSeries({
+    color: "#2962ff", lineWidth: 2,
+    priceLineVisible: false, lastValueVisible: false,
+  });
+  s.setData(live);
+  // zero reference line — brighter than before so visible against panel bg
+  const zero = _rsChart.addLineSeries({
+    color: "#64748b", lineWidth: 1, lineStyle: 2,
+    lastValueVisible: false, priceLineVisible: false,
+  });
+  zero.setData(live.map(p => ({ time: p.time, value: 0 })));
   _rsChart.timeScale().fitContent();
 }
 
@@ -2803,22 +2854,37 @@ function drawPriceChart(candles, intraday, trades) {
   el.innerHTML = "";
   _priceChart = LightweightCharts.createChart(el, {
     width: el.clientWidth, height: 340,
-    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
-    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
-    rightPriceScale: { borderColor: "#1e293b" },
+    layout: { background: { color: "#131722" }, textColor: "#d1d4dc",
+              fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    rightPriceScale: { borderColor: "#2a2e39" },
     timeScale: {
-      borderColor: "#1e293b", timeVisible: intraday, secondsVisible: false,
+      borderColor: "#2a2e39",
+      timeVisible: intraday, secondsVisible: false,
+      rightOffset: 6, barSpacing: 8,
       tickMarkFormatter: (t) => formatNyTime(t, intraday, "tick"),
     },
-    crosshair: { mode: 1 },
+    crosshair: {
+      mode: 1,
+      vertLine: { color: "#363a45", style: 0, width: 1, labelBackgroundColor: "#2962ff" },
+      horzLine: { color: "#363a45", style: 0, width: 1, labelBackgroundColor: "#2962ff" },
+    },
+    watermark: {
+      visible: true, color: "rgba(120,123,134,.18)",
+      text: ((_currentDetail?.instrument || "ES") + " · " + (_currentTf || "1D")).toUpperCase(),
+      fontSize: 56, horzAlign: "center", vertAlign: "center",
+      fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif",
+    },
     localization: {
       timeFormatter: (t) => formatNyTime(t, intraday, "crosshair"),
     },
   });
   const cs = _priceChart.addCandlestickSeries({
-    upColor: "#34d399", downColor: "#f87171",
-    wickUpColor: "#34d399", wickDownColor: "#f87171",
+    upColor: "#26a69a", downColor: "#ef5350",
+    wickUpColor: "#26a69a", wickDownColor: "#ef5350",
+    borderUpColor: "#26a69a", borderDownColor: "#ef5350",
     borderVisible: false,
+    priceLineVisible: false, lastValueVisible: false,
   });
   cs.setData(candles);
   _priceChartCandleSeries = cs;
@@ -3389,23 +3455,30 @@ function renderEquityChart(equity, benchmark) {
   el.innerHTML = "";
   _eqChart = LightweightCharts.createChart(el, {
     width: el.clientWidth, height: 140,
-    layout: { background: { color: "#0a0e16" }, textColor: "#cbd5e1" },
-    grid: { vertLines: { color: "#1a2032" }, horzLines: { color: "#1a2032" } },
-    rightPriceScale: { borderColor: "#1e293b" },
-    timeScale: { borderColor: "#1e293b", timeVisible: false },
-    crosshair: { mode: 1 },
+    layout: { background: { color: "#131722" }, textColor: "#d1d4dc",
+              fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    rightPriceScale: { borderColor: "#2a2e39" },
+    timeScale: { borderColor: "#2a2e39", timeVisible: false },
+    crosshair: {
+      mode: 1,
+      vertLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+      horzLine: { color: "#363a45", width: 1, labelBackgroundColor: "#2962ff" },
+    },
   });
   if (benchmark && benchmark.length) {
     const bh = _eqChart.addLineSeries({
-      color: "#64748b", lineWidth: 1, lineStyle: 2,  // dashed muted line
+      color: "#787b86", lineWidth: 1, lineStyle: 2,
+      priceLineVisible: false, lastValueVisible: false,
     });
-    bh.setData(benchmark);
+    bh.setData(_dedupeByTime(benchmark));
   }
   const ls = _eqChart.addAreaSeries({
-    lineColor: "#fbbf24", topColor: "rgba(251,191,36,.3)",
-    bottomColor: "rgba(251,191,36,.02)", lineWidth: 2,
+    lineColor: "#2962ff", topColor: "rgba(41,98,255,.30)",
+    bottomColor: "rgba(41,98,255,.02)", lineWidth: 2,
+    priceLineVisible: false, lastValueVisible: false,
   });
-  ls.setData(equity);
+  ls.setData(_dedupeByTime(equity));
   _eqChart.timeScale().fitContent();
 }
 
@@ -3612,29 +3685,31 @@ function _applyTradeDecorations(trade) {
     syntheticRisk = true;
   }
 
+  // TV-style price lines — all four levels labeled on the right axis with
+  // short codes so user instantly identifies each line at a glance.
   _tradePriceLines.push(series.createPriceLine({
-    price: entry, color: "#60a5fa", lineWidth: 1, lineStyle: 0,
+    price: entry, color: "#2962ff", lineWidth: 1, lineStyle: 2,
     axisLabelVisible: true,
-    title: `ENTRY ${entry.toFixed(2)}`,
+    title: "ENTRY",
   }));
   if (stop != null) {
     _tradePriceLines.push(series.createPriceLine({
-      price: stop, color: "#f87171", lineWidth: 1, lineStyle: 2,
+      price: stop, color: "#ef5350", lineWidth: 1, lineStyle: 2,
       axisLabelVisible: true,
-      title: (syntheticRisk ? "SL~ " : "SL ") + stop.toFixed(2),
+      title: syntheticRisk ? "SL~" : "SL",
     }));
   }
   if (target != null) {
     _tradePriceLines.push(series.createPriceLine({
-      price: target, color: "#34d399", lineWidth: 1, lineStyle: 2,
+      price: target, color: "#26a69a", lineWidth: 1, lineStyle: 2,
       axisLabelVisible: true,
-      title: (syntheticRisk ? "TP~ " : "TP ") + target.toFixed(2),
+      title: syntheticRisk ? "TP~" : "TP",
     }));
   }
   _tradePriceLines.push(series.createPriceLine({
-    price: exit, color: "#fbbf24", lineWidth: 1, lineStyle: 0,
+    price: exit, color: "#f59e0b", lineWidth: 1, lineStyle: 2,
     axisLabelVisible: true,
-    title: `EXIT ${exit.toFixed(2)}`,
+    title: "EXIT",
   }));
 
   // Update selected-trade banner (inspector card)
@@ -3648,6 +3723,7 @@ function _applyTradeDecorations(trade) {
     legTag: labelTag,
     syntheticRisk,
   };
+  document.body.classList.add("has-selected-trade");
 }
 
 // Re-apply decorations + overlay against the freshly redrawn chart. Used after
@@ -3921,6 +3997,7 @@ function clearSelectedTrade() {
   const el = document.getElementById("selectedTradeBanner");
   if (el) el.classList.remove("show");
   _updateChartViewButtons();
+  document.body.classList.remove("has-selected-trade");
 }
 
 function redrawTradeOverlay() {
