@@ -134,6 +134,9 @@ def place_paper_order(fire: dict) -> dict:
         "atr": atr,
         "stop_price": fill.fill_price - atr if side == "buy"
                                   else fill.fill_price + atr,
+        # User-specified TP/SL (paper UI) — independent of the atr risk-stop.
+        "take_profit": fire.get("take_profit"),
+        "stop_loss": fire.get("stop_loss"),
         "horizon_eta_utc": fire.get("settle_eta_utc"),
         "open_ts": _now(),
         "fwd_r_signed_settled": fire.get("fwd_r_signed"),
@@ -145,7 +148,9 @@ def place_paper_order(fire: dict) -> dict:
 
 def place_manual_order(symbol: str, side: str, qty: int,
                        decision_price: float, atr: float,
-                       note: str = "manual") -> dict:
+                       note: str = "manual",
+                       take_profit: float | None = None,
+                       stop_loss: float | None = None) -> dict:
     """Manual order entry — bypasses signal consumer; still passes risk engine."""
     sid = f"manual-{uuid.uuid4().hex[:8]}"
     fire = {
@@ -157,6 +162,8 @@ def place_manual_order(symbol: str, side: str, qty: int,
         "atr": float(atr),
         "horizon_bars": None,
         "settle_eta_utc": None,
+        "take_profit": take_profit,
+        "stop_loss": stop_loss,
     }
     return place_paper_order(fire)
 
@@ -199,4 +206,171 @@ def close_position(position_id: str, exit_price: float,
                                + realized_dollars, 2)
     _save_account(a)
     risk.realize(realized_r, realized_dollars)
+    _append(TRADES_LOG, rec)
     return rec
+
+
+# ─── Paper-trading UI layer (manual ticket, working orders, mark-to-market) ──
+# Additive: existing signal→order flow above is untouched. Everything below
+# powers the TradingView-style manual paper-trading page.
+
+from trading_platform import working_orders  # noqa: E402
+
+TRADES_LOG = PROJECT / "outputs/trading_platform/trades.jsonl"
+
+
+def _atr_from_inputs(price: float, stop_loss: float | None) -> float:
+    """Derive an ATR proxy for the risk/stop model.
+
+    If the user gave a stop-loss, ATR = |entry − SL| so 1R == the user's risk.
+    Otherwise fall back to 0.4% of price (a typical daily ATR fraction).
+    """
+    if stop_loss is not None and stop_loss > 0:
+        d = abs(price - stop_loss)
+        if d > 1e-9:
+            return d
+    return max(abs(price) * 0.004, 1e-6)
+
+
+def place_order(symbol: str, side: str, order_type: str, qty: int,
+                mark: float, limit_price: float | None = None,
+                stop_price: float | None = None,
+                take_profit: float | None = None,
+                stop_loss: float | None = None,
+                tif: str = "DAY") -> dict:
+    """Unified paper order entry for the manual ticket.
+
+    MARKET → immediate fill at `mark` (through risk engine + broker).
+    LIMIT / STOP → stored as a working order; fills later when mark crosses.
+    """
+    side = "buy" if str(side).lower() in ("buy", "long") else "sell"
+    order_type = str(order_type).upper()
+    qty = max(1, int(qty))
+
+    if order_type == "MARKET":
+        atr = _atr_from_inputs(float(mark), stop_loss)
+        return place_manual_order(symbol, side, qty, float(mark), atr,
+                                  note="ticket",
+                                  take_profit=take_profit, stop_loss=stop_loss)
+
+    # Working order (LIMIT / STOP)
+    order_id = f"ord-{uuid.uuid4().hex[:12]}"
+    rec = {
+        "order_id": order_id,
+        "signal_id": f"manual-{uuid.uuid4().hex[:8]}",
+        "rule": "manual_ticket",
+        "symbol": symbol,
+        "side": side,
+        "order_type": order_type,
+        "qty": qty,
+        "limit_price": float(limit_price) if limit_price else None,
+        "stop_price": float(stop_price) if stop_price else None,
+        "take_profit": float(take_profit) if take_profit else None,
+        "stop_loss": float(stop_loss) if stop_loss else None,
+        "tif": tif,
+        "state": "WORKING",
+        "ts": _now(),
+    }
+    working_orders.add(rec)
+    _append(ORDERS_LOG, rec)
+    audit.log("order_working", rec)
+    return rec
+
+
+def cancel_working_order(order_id: str) -> dict | None:
+    rec = working_orders.remove(order_id)
+    if rec is None:
+        return None
+    rec = {**rec, "state": "CANCELED", "cancel_ts": _now()}
+    _append(ORDERS_LOG, rec)
+    audit.log("order_canceled", rec)
+    return rec
+
+
+def check_working_fills(symbol: str, mark: float) -> list[dict]:
+    """Fill any working order on `symbol` whose trigger the mark has crossed."""
+    filled: list[dict] = []
+    for o in working_orders.all():
+        if o.get("symbol") != symbol:
+            continue
+        if working_orders.is_triggered(o, float(mark)):
+            working_orders.remove(o["order_id"])
+            atr = _atr_from_inputs(float(mark), o.get("stop_loss"))
+            rec = place_manual_order(
+                symbol, o["side"], int(o.get("qty", 1)), float(mark), atr,
+                note="working_fill",
+                take_profit=o.get("take_profit"), stop_loss=o.get("stop_loss"))
+            filled.append(rec)
+    return filled
+
+
+def check_position_exits(symbol: str, mark: float) -> list[dict]:
+    """Auto-close open positions on `symbol` when mark hits their TP or SL."""
+    closed: list[dict] = []
+    for pos in positions.open_positions():
+        if pos.get("symbol") != symbol:
+            continue
+        side = pos.get("side")
+        tp = pos.get("take_profit")
+        sl = pos.get("stop_loss")
+        hit_reason = None
+        if side == "buy":
+            if tp is not None and mark >= tp:
+                hit_reason = "take_profit"
+            elif sl is not None and mark <= sl:
+                hit_reason = "stop_loss"
+        else:  # sell / short
+            if tp is not None and mark <= tp:
+                hit_reason = "take_profit"
+            elif sl is not None and mark >= sl:
+                hit_reason = "stop_loss"
+        if hit_reason:
+            rec = close_position(pos["position_id"], float(mark),
+                                 exit_reason=hit_reason)
+            if rec:
+                closed.append(rec)
+    return closed
+
+
+def working_orders_list() -> list[dict]:
+    return working_orders.all()
+
+
+def trades_history(n: int = 200) -> list[dict]:
+    if not TRADES_LOG.exists():
+        return []
+    out: list[dict] = []
+    with TRADES_LOG.open() as f:
+        for line in f:
+            try:
+                out.append(json.loads(line))
+            except Exception:
+                continue
+    return out[-n:][::-1]  # newest first
+
+
+def reset_account() -> dict:
+    """Wipe paper state back to a fresh account. Logs/history are archived
+    by truncation — positions, working orders, account and risk all reset."""
+    a = {
+        "broker": broker.broker_name(),
+        "connected": broker.is_connected(),
+        "paper_balance": PAPER_BALANCE_DEFAULT,
+        "starting_balance": PAPER_BALANCE_DEFAULT,
+        "realized_pnl": 0.0,
+    }
+    _save_account(a)
+    positions._save([])
+    working_orders.clear()
+    for p in (ORDERS_LOG, FILLS_LOG, TRADES_LOG):
+        try:
+            if p.exists():
+                p.unlink()
+        except Exception:
+            pass
+    try:
+        risk.STATE_FILE.unlink(missing_ok=True)
+    except Exception:
+        pass
+    audit.log("account_reset", {"by": "ui"})
+    return a

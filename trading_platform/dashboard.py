@@ -57,6 +57,8 @@ def _aggregate_status() -> dict:
         "risk": risk.status(),
         "strategies": strategy_registry.get_state(),
         "open_positions": positions.open_positions(),
+        "working_orders": oms.working_orders_list(),
+        "trades": oms.trades_history(200),
         "recent_orders": _orders_tail(50),
         "recent_audit": audit.tail(50),
     }
@@ -128,3 +130,75 @@ def register(app) -> None:
                                  exit_reason=request.args.get("reason",
                                                               "manual"))
         return jsonify(rec)
+
+    # ─── TradingView-style paper-trading ticket ─────────────────────────────
+
+    @app.route("/api/trading-platform/order", methods=["POST"])
+    def trading_platform_order():
+        b = request.get_json(silent=True) or {}
+        try:
+            mark = float(b.get("mark") or b.get("price") or 0)
+        except (TypeError, ValueError):
+            mark = 0.0
+        if mark <= 0:
+            return jsonify({"error": "missing or invalid mark price"}), 400
+        try:
+            qty = int(b.get("qty", 1))
+        except (TypeError, ValueError):
+            qty = 1
+
+        def _num(k):
+            v = b.get(k)
+            try:
+                return float(v) if v not in (None, "", 0, "0") else None
+            except (TypeError, ValueError):
+                return None
+
+        rec = oms.place_order(
+            symbol=b.get("symbol", "ESM6"),
+            side=b.get("side", "buy"),
+            order_type=b.get("order_type", "MARKET"),
+            qty=qty, mark=mark,
+            limit_price=_num("limit_price"),
+            stop_price=_num("stop_price"),
+            take_profit=_num("take_profit"),
+            stop_loss=_num("stop_loss"),
+            tif=b.get("tif", "DAY"),
+        )
+        return jsonify({"order": rec, "status": _aggregate_status()})
+
+    @app.route("/api/trading-platform/cancel-order/<order_id>",
+               methods=["POST"])
+    def trading_platform_cancel_order(order_id):
+        rec = oms.cancel_working_order(order_id)
+        if rec is None:
+            return jsonify({"error": "working order not found"}), 404
+        return jsonify({"order": rec, "status": _aggregate_status()})
+
+    @app.route("/api/trading-platform/working-orders")
+    def trading_platform_working_orders():
+        return jsonify(oms.working_orders_list())
+
+    @app.route("/api/trading-platform/mark", methods=["POST"])
+    def trading_platform_mark():
+        """Push the current mark for a symbol → trigger working-order fills
+        and TP/SL position exits, then return refreshed status."""
+        b = request.get_json(silent=True) or {}
+        symbol = b.get("symbol", "ESM6")
+        try:
+            mark = float(b.get("mark") or b.get("price") or 0)
+        except (TypeError, ValueError):
+            mark = 0.0
+        filled, closed = [], []
+        if mark > 0:
+            filled = oms.check_working_fills(symbol, mark)
+            closed = oms.check_position_exits(symbol, mark)
+        return jsonify({
+            "filled": filled, "closed": closed,
+            "status": _aggregate_status(),
+        })
+
+    @app.route("/api/trading-platform/reset", methods=["POST"])
+    def trading_platform_reset():
+        oms.reset_account()
+        return jsonify({"reset": True, "status": _aggregate_status()})
