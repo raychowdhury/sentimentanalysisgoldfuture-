@@ -3684,12 +3684,12 @@ function _applyTradeDecorations(trade) {
     syntheticRisk = true;
   }
 
-  // TV-style price lines: entry/exit minimal (no axis label — duplicates inspector
-  // card); SL/TP keep right-axis chip for at-a-glance levels.
+  // TV-style price lines — all four levels labeled on the right axis with
+  // short codes so user instantly identifies each line at a glance.
   _tradePriceLines.push(series.createPriceLine({
     price: entry, color: "#2962ff", lineWidth: 1, lineStyle: 2,
-    axisLabelVisible: false,
-    title: "",
+    axisLabelVisible: true,
+    title: "ENTRY",
   }));
   if (stop != null) {
     _tradePriceLines.push(series.createPriceLine({
@@ -3707,8 +3707,8 @@ function _applyTradeDecorations(trade) {
   }
   _tradePriceLines.push(series.createPriceLine({
     price: exit, color: "#f59e0b", lineWidth: 1, lineStyle: 2,
-    axisLabelVisible: false,
-    title: "",
+    axisLabelVisible: true,
+    title: "EXIT",
   }));
 
   // Update selected-trade banner (inspector card)
