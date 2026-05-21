@@ -25,9 +25,12 @@ STATE_FILE = PROJECT / "outputs/trading_platform/risk_state.json"
 KILL_FLAG = PROJECT / "outputs/trading_platform/kill_switch.flag"
 
 MAX_TRADE_R = 1.0
-DAILY_LOSS_R_STOP = -3.0
-MAX_CONCURRENT_POSITIONS = 2
-MAX_POSITION_PER_SYMBOL = 1
+# Paper-research caps for the automated signal flow. Loosened from the live
+# discipline (2 / 1 / −3R) so several rules can hold positions across the
+# futures universe at once during strategy testing. Tighten before live.
+DAILY_LOSS_R_STOP = -10.0
+MAX_CONCURRENT_POSITIONS = 8
+MAX_POSITION_PER_SYMBOL = 2
 
 
 def _today_utc() -> str:
