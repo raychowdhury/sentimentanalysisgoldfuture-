@@ -86,6 +86,28 @@ def precheck(open_positions: list[dict], proposed_risk_r: float,
     return True, "ok"
 
 
+# Manual paper-trading caps — deliberately permissive so a researcher can
+# size positions and stack symbols freely. Still honors the kill switch and a
+# generous daily-loss / contract ceiling so a runaway loop can't spiral.
+MANUAL_MAX_CONTRACTS = 50
+MANUAL_MAX_CONCURRENT = 20
+MANUAL_DAILY_LOSS_R_STOP = -100.0
+
+
+def precheck_manual(open_positions: list[dict], qty: int,
+                    symbol: str) -> tuple[bool, str]:
+    if kill_switch_engaged():
+        return False, "kill_switch_engaged"
+    state = _load_state()
+    if state["realized_r_today"] <= MANUAL_DAILY_LOSS_R_STOP:
+        return False, f"manual_daily_loss_stop ({state['realized_r_today']:.1f}R)"
+    if qty < 1 or qty > MANUAL_MAX_CONTRACTS:
+        return False, f"qty_out_of_range (1..{MANUAL_MAX_CONTRACTS})"
+    if len(open_positions) >= MANUAL_MAX_CONCURRENT:
+        return False, f"max_concurrent_positions ({len(open_positions)})"
+    return True, "ok"
+
+
 def realize(realized_r: float, dollars: float = None) -> dict:
     state = _load_state()
     state["realized_r_today"] = round(

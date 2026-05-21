@@ -16,6 +16,8 @@ Mounts via order_flow-style register(app) call from app.py.
 from __future__ import annotations
 
 import json
+import threading
+import time
 from pathlib import Path
 
 from flask import jsonify, render_template, request
@@ -31,6 +33,59 @@ from trading_platform import (
 )
 
 PROJECT = Path("/Users/ray/Dev/Sentiment analysis projtect")
+
+
+def live_mark(symbol: str) -> float | None:
+    """Lowest-latency mark for `symbol`: MBP-1 mid (Live SDK) → 1m tail close.
+
+    Returns None when no price source is available (feed off / off-hours with
+    no cached bar)."""
+    try:
+        from order_flow_engine.src import realtime_databento_live as rdl
+        q = rdl.get_best_quote(symbol)
+        if q and q.get("bid") and q.get("ask"):
+            return round((float(q["bid"]) + float(q["ask"])) / 2, 4)
+    except Exception:
+        pass
+    try:
+        from order_flow_engine.src import ingest
+        bar = ingest.get_latest_bar(symbol, "1m")
+        if bar and bar.get("Close") is not None:
+            return float(bar["Close"])
+    except Exception:
+        pass
+    return None
+
+
+_TICKER_STARTED = False
+
+
+def _start_mark_ticker(interval: float = 3.0) -> None:
+    """Background daemon: advance the mark for every symbol that has an open
+    position or a working order, triggering limit/stop fills and TP/SL exits
+    even when no browser tab is driving the page. Idle when nothing is live."""
+    global _TICKER_STARTED
+    if _TICKER_STARTED:
+        return
+    _TICKER_STARTED = True
+
+    def _loop():
+        while True:
+            try:
+                syms = {p.get("symbol") for p in positions.open_positions()}
+                syms |= {o.get("symbol") for o in oms.working_orders_list()}
+                for sym in filter(None, syms):
+                    mark = live_mark(sym)
+                    if mark is None or mark <= 0:
+                        continue
+                    oms.check_working_fills(sym, mark)
+                    oms.check_position_exits(sym, mark)
+            except Exception:
+                pass
+            time.sleep(interval)
+
+    threading.Thread(target=_loop, name="paper-mark-ticker",
+                     daemon=True).start()
 
 
 def _orders_tail(n: int = 50) -> list[dict]:
@@ -65,6 +120,8 @@ def _aggregate_status() -> dict:
 
 
 def register(app) -> None:
+    _start_mark_ticker()
+
     @app.route("/trading-platform")
     def trading_platform_view():
         return render_template(
@@ -75,6 +132,14 @@ def register(app) -> None:
     @app.route("/api/trading-platform/status")
     def trading_platform_status():
         return jsonify(_aggregate_status())
+
+    @app.route("/api/trading-platform/quote")
+    def trading_platform_quote():
+        """Lowest-latency mark for the paper UI (MBP-1 mid → 1m tail)."""
+        sym = request.args.get("symbol", "ESM6").strip().upper()
+        mark = live_mark(sym)
+        return jsonify({"symbol": sym, "mark": mark,
+                        "source": "mbp-1" if mark is not None else "none"})
 
     @app.route("/api/trading-platform/arm/<rule>", methods=["POST"])
     def trading_platform_arm(rule):

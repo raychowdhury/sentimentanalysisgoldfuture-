@@ -75,11 +75,17 @@ def place_paper_order(fire: dict) -> dict:
     """
     order_id = f"ord-{uuid.uuid4().hex[:12]}"
     side = "buy" if fire.get("direction", 0) > 0 else "sell"
-    qty = 1
+    qty = max(1, int(fire.get("qty", 1)))
+    manual = bool(fire.get("manual", False))
     proposed_risk_r = 1.0
 
     open_pos = positions.open_positions()
-    allowed, reason = risk.precheck(open_pos, proposed_risk_r, fire["symbol"])
+    # Manual ticket orders use the permissive paper caps so the user can size
+    # and stack freely; automated signal fires keep the strict 1-contract caps.
+    if manual:
+        allowed, reason = risk.precheck_manual(open_pos, qty, fire["symbol"])
+    else:
+        allowed, reason = risk.precheck(open_pos, proposed_risk_r, fire["symbol"])
 
     if not allowed:
         rec = {
@@ -160,6 +166,8 @@ def place_manual_order(symbol: str, side: str, qty: int,
         "direction": 1 if side == "buy" else -1,
         "entry_close": float(decision_price),
         "atr": float(atr),
+        "qty": max(1, int(qty)),
+        "manual": True,
         "horizon_bars": None,
         "settle_eta_utc": None,
         "take_profit": take_profit,
@@ -177,17 +185,20 @@ def close_position(position_id: str, exit_price: float,
     fill = broker.synth_exit_fill(pos["order_id"], pos["signal_id"],
                                   pos["symbol"], side, pos["qty"],
                                   exit_price, pos["atr"], exit_reason)
+    qty = max(1, int(pos.get("qty", 1)))
     pnl_per_unit = (fill.fill_price - pos["entry_price"]) * (
         1 if side == "buy" else -1
     )
     realized_r = pnl_per_unit / pos["atr"]
-    realized_dollars = realized_r * DOLLAR_PER_R - COMMISSION_PER_RT
+    # Scale by contract count: each contract = 1R × $/R, commission per contract.
+    realized_dollars = realized_r * DOLLAR_PER_R * qty - COMMISSION_PER_RT * qty
     rec = {
         "position_id": position_id,
         "signal_id": pos["signal_id"],
         "rule": pos["rule"],
         "symbol": pos["symbol"],
         "side": side,
+        "qty": qty,
         "entry_price": pos["entry_price"],
         "exit_price": fill.fill_price,
         "atr": pos["atr"],
@@ -205,7 +216,7 @@ def close_position(position_id: str, exit_price: float,
     a["paper_balance"] = round(a.get("paper_balance", PAPER_BALANCE_DEFAULT)
                                + realized_dollars, 2)
     _save_account(a)
-    risk.realize(realized_r, realized_dollars)
+    risk.realize(realized_r * qty, realized_dollars)
     _append(TRADES_LOG, rec)
     return rec
 

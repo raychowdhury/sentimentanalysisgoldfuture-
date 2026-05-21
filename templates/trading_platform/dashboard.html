@@ -412,9 +412,17 @@ function updateMarkUI() {
   }
 }
 
-// Pull the live front-month price from the Databento tail. Returns true if a
-// fresh quote drove the mark; false → caller keeps the candle-close fallback.
+// Pull the lowest-latency mark: MBP-1 mid (Live SDK) via the paper quote
+// endpoint, falling back to the delayed 1m tail. Returns true if a quote
+// drove the mark; false → caller keeps the candle-close fallback.
 async function fetchLiveMark() {
+  // 1) MBP-1 mid — real-time best bid/ask, no 5-7 min lag
+  try {
+    const r = await fetch(`/api/trading-platform/quote?symbol=${encodeURIComponent(_symbol)}`);
+    const d = await r.json();
+    if (d.mark) { _mark = d.mark; _markTs = null; _markSource = "live"; return true; }
+  } catch (e) { /* fall through */ }
+  // 2) delayed 1m tail fallback
   try {
     const r = await fetch(`/api/futures/quotes?symbols=${encodeURIComponent(_symbol)}&tf=1m`);
     const d = await r.json();
@@ -422,7 +430,6 @@ async function fetchLiveMark() {
     const q = (d.quotes||{})[_symbol];
     if (!q || !q.price) return false;
     _mark = q.price; _markTs = q.ts;
-    // fresh if quote timestamp within ~10 min of now
     const ageMs = q.ts ? (Date.now() - new Date(q.ts.replace(' ','T')).getTime()) : Infinity;
     _markSource = (ageMs < 10*60*1000) ? "live" : "delayed";
     return true;
