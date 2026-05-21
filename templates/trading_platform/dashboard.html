@@ -262,8 +262,11 @@ let _tf = "1d";
 let _side = "buy";
 let _otype = "MARKET";
 let _mark = 0;
+let _markSource = "none";   // "live" | "delayed" | "candle" | "none"
+let _markTs = null;
 let _chart = null, _candles = null, _candleSeries = null;
 let _priceLines = [];
+let _markLine = null;       // live-price horizontal line on the chart
 let _status = {{ status | tojson }};
 let _activeTab = "positions";
 let _placing = false;
@@ -325,8 +328,10 @@ async function loadChart() {
     const d = await r.json();
     _candles = d.bars || [];
     if (!_candles.length) { el.innerHTML = "<div class='empty'>no candle data for "+_symbol+" "+_tf+"</div>"; return; }
-    _mark = _candles[_candles.length-1].close;
+    // candle close is the fallback mark; live quote overrides if available
+    _mark = _candles[_candles.length-1].close; _markSource = "candle";
     drawChart(!!d.intraday);
+    await fetchLiveMark();
     updateMarkUI();
   } catch (e) {
     el.innerHTML = "<div class='empty'>chart load error: "+e+"</div>";
@@ -387,14 +392,48 @@ function drawOverlays() {
 
 function updateMarkUI() {
   $("chLast").textContent = fmt(_mark);
+  $("chLast").className = "last mono " + (_markSource === "live" ? "pos" : "");
   $("estMark").textContent = fmt(_mark);
   const qty = parseInt($("fQty").value,10)||1;
   $("estNotional").textContent = _mark ? usd(_mark * qty * 50) : "—"; // ES point value ≈ $50
+  // connection badge reflects mark source + freshness
+  const cb = $("connBadge");
+  if (_markSource === "live")    { cb.className="badge live"; cb.textContent="LIVE"; cb.title="Databento live · "+(_markTs||""); }
+  else if (_markSource === "delayed") { cb.className="badge sim"; cb.textContent="DELAYED"; cb.title="Databento delayed tail · "+(_markTs||""); }
+  else if (_markSource === "candle")  { cb.className="badge sim"; cb.textContent="CANDLE"; cb.title="No live feed — using last candle close"; }
+  else { cb.className="badge sim"; cb.textContent="SIM"; cb.title="No mark"; }
+  // live price line on chart
+  if (_candleSeries && _mark > 0) {
+    try { if (_markLine) _candleSeries.removePriceLine(_markLine); } catch(e){}
+    _markLine = _candleSeries.createPriceLine({
+      price:_mark, color: _markSource==="live"?"#26a69a":"#787b86",
+      lineWidth:1, lineStyle:0, axisLabelVisible:true,
+      title: _markSource==="live"?"LIVE":"MARK" });
+  }
+}
+
+// Pull the live front-month price from the Databento tail. Returns true if a
+// fresh quote drove the mark; false → caller keeps the candle-close fallback.
+async function fetchLiveMark() {
+  try {
+    const r = await fetch(`/api/futures/quotes?symbols=${encodeURIComponent(_symbol)}&tf=1m`);
+    const d = await r.json();
+    if (!d.enabled) return false;
+    const q = (d.quotes||{})[_symbol];
+    if (!q || !q.price) return false;
+    _mark = q.price; _markTs = q.ts;
+    // fresh if quote timestamp within ~10 min of now
+    const ageMs = q.ts ? (Date.now() - new Date(q.ts.replace(' ','T')).getTime()) : Infinity;
+    _markSource = (ageMs < 10*60*1000) ? "live" : "delayed";
+    return true;
+  } catch (e) { return false; }
 }
 
 // ─── status + tables ──────────────────────────────────────────────────────
 async function refreshStatus(pushMark=true) {
   try {
+    // refresh live mark before pushing so fills/exits use the latest price
+    if (pushMark) { await fetchLiveMark(); updateMarkUI(); }
     let data;
     if (pushMark && _mark > 0) {
       const r = await fetch("/api/trading-platform/mark", {
@@ -647,7 +686,10 @@ function updateSubmitLabel() {
   await loadChart();
   renderHeader(); renderTab();
   await refreshStatus(false);
-  setInterval(() => refreshStatus(true), 6000);
+  // Live loop: poll the front-month mark, push it to trigger fills/TP/SL,
+  // refresh tables. 4s cadence keeps the Databento tail current without
+  // hammering the engine.
+  setInterval(() => refreshStatus(true), 4000);
 })();
 </script>
 </body>
