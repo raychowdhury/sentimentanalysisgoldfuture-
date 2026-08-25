@@ -15,5 +15,16 @@
       "Bash(curl -s -o /dev/null -w \"diagnostic: HTTP %{http_code}\\\\n\" \"http://localhost:5001/order-flow/realflow-diagnostic?symbol=ESM6&tf=15m\")",
       "Bash(curl -s -w \"\\\\ncheckpoints API: HTTP %{http_code} bytes=%{size_download}\\\\n\" \"http://localhost:5001/api/order-flow/checkpoints?symbol=ESM6&tf=15m\")"
     ]
+  },
+  "extraKnownMarketplaces": {
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "ponytail@ponytail": true
   }
 }

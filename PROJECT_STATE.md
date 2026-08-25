@@ -173,8 +173,8 @@ What changed:
 - Layer 4 is collapsed:
   - Help / glossary
 
-Backup:
-`templates/realflow_diagnostic.html.pre-redesign-20260501T183358Z`
+Backup: the pre-redesign template lives in git history (untracked on disk as
+`templates/realflow_diagnostic.html.pre-redesign-20260501T183358Z`).
 
 Current badges:
 - System: Warning

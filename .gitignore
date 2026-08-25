@@ -30,3 +30,11 @@ outputs/
 # ML engine — backfilled history + trained artifacts (regenerable)
 ml_engine/data/history/
 ml_engine/artifacts/
+
+# Order-flow engine — runtime parquet snapshots (regenerable)
+*.parquet.bak
+*.parquet.stale*
+
+# Pre-edit source snapshots (git history is the backup)
+*.pre-checkpoints-*
+*.pre-redesign-*

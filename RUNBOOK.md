@@ -186,7 +186,8 @@ pkill -f "python.*app.py" && sleep 1
 
 ### Corrupted history parquet
 
-Backfill rewrites it; `.parquet.bak` exists if previous.
+Backfill rewrites it; `.parquet.bak` exists if previous. The `.bak` is local-only
+(untracked since it is regenerable), so a fresh clone has no rollback copy.
 ```bash
 mv order_flow_engine/data/processed/ESM6_15m_realflow_history.parquet.bak \
    order_flow_engine/data/processed/ESM6_15m_realflow_history.parquet
