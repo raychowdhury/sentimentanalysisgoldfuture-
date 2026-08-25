@@ -9,7 +9,10 @@ Tags: `delete:` dead weight · `stdlib:` hand-rolled stdlib · `native:` platfor
 
 ## Findings, biggest cut first
 
-1. `delete:` four backup files committed to git. Nothing — git is the backup. `-4,157 lines`
+1. ~~`delete:` four backup files committed to git. Nothing — git is the backup. `-4,157 lines`~~
+   **APPLIED** — untracked (left on disk) and added to `.gitignore`, along with 14 further
+   `*.parquet.stale_*` snapshots the first pass missed: 19 files, 4,157 lines + 172 KB out of
+   the tree. `PROJECT_STATE.md` and `RUNBOOK.md` updated where they referenced them.
    `templates/realflow_diagnostic.html.pre-checkpoints-20260501T191441Z` (1,321),
    `templates/realflow_diagnostic.html.pre-redesign-20260501T183358Z` (1,344),
    `order_flow_engine/src/dashboard.py.pre-checkpoints-20260501T191441Z` (1,190),
@@ -42,7 +45,7 @@ Tags: `delete:` dead weight · `stdlib:` hand-rolled stdlib · `native:` platfor
    `scripts/paper_sim_{seed_cursor,set_run_cap,enable,disable,close}.py`,
    `order_flow_engine/src/paper_sim_engine.py`, `order_flow_engine/src/realflow_outcome_tracker.py`
 
-6. `delete:` two unused dependencies. `accelerate` — zero imports, zero `device_map` use.
+6. **APPLIED** — `delete:` two unused dependencies. `accelerate` — zero imports, zero `device_map` use.
    `openpyxl` — zero imports, zero `.xlsx`/`to_excel`/`read_excel` anywhere. `-2 deps`
    (`pyarrow` looks unused by grep but backs 44 parquet calls through pandas — keep it.)
    `requirements.txt`
@@ -95,6 +98,10 @@ are banked; they are recoverable from git either way. `-2,234 lines if cut`
 - `scripts/{threshold_retune,vol_forecast_now,train_vol_forecast}.py` (279) — zero doc refs
 
 ## net: -5,196 lines, -2 deps. -7,430 lines if the finished experiments go too.
+
+**Applied so far: findings 1 and 6** — 4,157 lines + 172 KB untracked, 2 deps dropped.
+Findings 2-5 and 7-14 (-1,039 lines) are still open and touch live code; they want their own
+reviewed passes rather than one sweep.
 
 ## Routed out of scope
 
